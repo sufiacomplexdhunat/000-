@@ -89,3 +89,78 @@ $('#saveLogin').onclick=()=>{if($('#newPhone').value.trim())db.admin.phone=$('#n
 $('#tenantSearch').oninput=renderTenants;$('#clearTenant').onclick=clearForm;$('#closeModal').onclick=()=>$('#modal').hidden=true;$$('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));$('#loginBtn').onclick=()=>{if($('#loginPhone').value===db.admin.phone&&$('#loginPass').value===db.admin.password){sessionStorage.setItem('rentLogged','1');start()}else alert('মোবাইল বা পাসওয়ার্ড সঠিক নয়')};$('#logoutBtn').onclick=()=>{sessionStorage.removeItem('rentLogged');location.reload()};
 function start(){$('#login').hidden=true;$('#app').hidden=false;ensureBills();refreshMonths();render()}
 if(sessionStorage.getItem('rentLogged'))start();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));
+/* সুফিয়া কমপ্লেক্স: ভাড়া আদায় আপডেট */
+function renderBills(){
+  if (!document.getElementById('rentCollectionPanels')) {
+    const host = document.getElementById('billList');
+    if (!host) return;
+
+    host.outerHTML = `
+      <div id="rentCollectionPanels">
+        <div class="card">
+          <label>হিসাব নম্বর দিয়ে খুঁজুন
+            <input id="collectionSearch" type="search" placeholder="হিসাব নম্বর লিখুন">
+          </label>
+        </div>
+        <div class="card">
+          <h3>বিগত মাসের বকেয়া</h3>
+          <div id="pastDueList"></div>
+        </div>
+        <div class="card">
+          <h3>চলতি মাসের বকেয়া</h3>
+          <div id="currentDueList"></div>
+        </div>
+      </div>`;
+
+    document.getElementById('collectionSearch')
+      .addEventListener('input', renderBills);
+  }
+
+  const q = (document.getElementById('collectionSearch')?.value || '').trim().toLowerCase();
+  const currentMonth = monthNow();
+
+  const unpaid = db.charges.map(c => {
+    const tenant = db.tenants.find(t => t.id === c.tenant);
+    return {
+      ...c,
+      paid: billPaid(c),
+      waived: waived(c),
+      account: tenant?.accountNo || ''
+    };
+  }).filter(c =>
+    Number(c.amount) > c.paid + c.waived &&
+    (!q || String(c.account).toLowerCase().includes(q))
+  );
+
+  const past = unpaid.filter(c => c.month < currentMonth);
+  const current = unpaid.filter(c => c.month === currentMonth);
+
+  const card = c => `
+    <div class="bill">
+      <div class="row">
+        <div>
+          <b>${esc(tname(c.tenant))}</b>
+          <div>
+            হিসাব: ${esc(c.account || '—')} |
+            ${esc(c.month || '—')} |
+            ${esc(c.type || 'ভাড়া')} |
+            বিল ${money(c.amount)} |
+            ছাড় ${money(c.waived)} |
+            বাকি ${money(Number(c.amount) - c.paid - c.waived)}
+          </div>
+        </div>
+        <button class="smallbtn" onclick="collect('${c.id}')">আদায়</button>
+      </div>
+    </div>`;
+
+  document.getElementById('pastDueList').innerHTML =
+    past.map(card).join('') || '<p>বিগত মাসের কোনো বকেয়া নেই।</p>';
+
+  document.getElementById('currentDueList').innerHTML =
+    current.map(card).join('') || '<p>চলতি মাসের কোনো বকেয়া নেই।</p>';
+}
+
+if (document.getElementById('billList') ||
+    document.getElementById('rentCollectionPanels')) {
+  renderBills();
+}
