@@ -164,3 +164,69 @@ if (document.getElementById('billList') ||
     document.getElementById('rentCollectionPanels')) {
   renderBills();
 }
+// Sufia Complex Tenant Portal Sync
+const SUFIA_PORTAL_URL =
+  "https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
+
+async function syncTenantPortal() {
+  const key = prompt("গোপন ADMIN_KEY লিখুন:");
+  if (!key) return;
+
+  const tenants = (db.tenants || []).map(t => ({
+    accountNo: String(t.accountNo || "").trim(),
+    name: t.name || "",
+    phone: t.phone || "",
+    room: room(t),
+    address: t.address || "",
+    active: t.active !== false && t.active !== 0
+  }));
+
+  const accountById = new Map(
+    (db.tenants || []).map(t => [String(t.id), String(t.accountNo || "").trim()])
+  );
+
+  const charges = (db.charges || []).map(x => ({
+    id: String(x.id),
+    accountNo: accountById.get(String(x.tenant)) || "",
+    month: x.month || "",
+    amount: Number(x.amount) || 0,
+    title: x.type || "ভাড়া"
+  })).filter(x => x.accountNo);
+
+  const payments = (db.payments || []).map(x => ({
+    id: String(x.id),
+    accountNo: accountById.get(String(x.tenant)) || "",
+    receiptNo: x.receiptNo || "",
+    month: x.month || "",
+    amount: Number(x.amount) || 0,
+    paidAt: x.date || ""
+  })).filter(x => x.accountNo);
+
+  const waivers = (db.waivers || []).map(x => ({
+    id: String(x.id),
+    accountNo: accountById.get(String(x.tenant)) || "",
+    month: x.month || "",
+    amount: Number(x.amount) || 0,
+    reason: x.reason || "",
+    type: x.type || ""
+  })).filter(x => x.accountNo);
+
+  try {
+    const response = await fetch(SUFIA_PORTAL_URL + "/api/sync", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + key
+      },
+      body: JSON.stringify({ tenants, charges, payments, waivers })
+    });
+
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "সিঙ্ক ব্যর্থ");
+
+    alert("সিঙ্ক সফল হয়েছে। ভাড়াটিয়া: " + result.tenants);
+  } catch (error) {
+    alert("সিঙ্ক হয়নি: " + error.message);
+  }
+}
+window.syncTenantPortal = syncTenantPortal;
