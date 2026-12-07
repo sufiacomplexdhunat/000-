@@ -215,10 +215,9 @@ async function syncTenantPortal() {
     const response = await fetch(SUFIA_PORTAL_URL + "/api/sync", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + key
-      },
-      body: JSON.stringify({ tenants, charges, payments, waivers })
+  "Content-Type": "text/plain;charset=UTF-8"
+},
+body: JSON.stringify({ adminKey: key, tenants, charges, payments, waivers })
     });
 
     const result = await response.json();
