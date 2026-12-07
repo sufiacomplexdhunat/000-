@@ -164,6 +164,7 @@ if (document.getElementById('billList') ||
     document.getElementById('rentCollectionPanels')) {
   renderBills();
 }
+
 // Sufia Complex Tenant Portal Sync
 const SUFIA_PORTAL_URL =
   "https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
@@ -173,20 +174,27 @@ async function syncTenantPortal() {
   if (!key) return;
 
   const tenants = (db.tenants || []).map(t => ({
+    id: String(t.id),
     accountNo: String(t.accountNo || "").trim(),
     name: t.name || "",
     phone: t.phone || "",
     room: room(t),
+    unit: String(t.unit || ""),
     address: t.address || "",
+    rent: Number(t.rent) || 0,
     active: t.active !== false && t.active !== 0
   }));
 
   const accountById = new Map(
-    (db.tenants || []).map(t => [String(t.id), String(t.accountNo || "").trim()])
+    (db.tenants || []).map(t => [
+      String(t.id),
+      String(t.accountNo || "").trim()
+    ])
   );
 
   const charges = (db.charges || []).map(x => ({
     id: String(x.id),
+    tenantId: String(x.tenant),
     accountNo: accountById.get(String(x.tenant)) || "",
     month: x.month || "",
     amount: Number(x.amount) || 0,
@@ -195,6 +203,7 @@ async function syncTenantPortal() {
 
   const payments = (db.payments || []).map(x => ({
     id: String(x.id),
+    tenantId: String(x.tenant),
     accountNo: accountById.get(String(x.tenant)) || "",
     receiptNo: x.receiptNo || "",
     month: x.month || "",
@@ -204,6 +213,7 @@ async function syncTenantPortal() {
 
   const waivers = (db.waivers || []).map(x => ({
     id: String(x.id),
+    tenantId: String(x.tenant),
     accountNo: accountById.get(String(x.tenant)) || "",
     month: x.month || "",
     amount: Number(x.amount) || 0,
@@ -213,30 +223,33 @@ async function syncTenantPortal() {
 
   try {
     const response = await fetch(SUFIA_PORTAL_URL + "/api/sync", {
-  method: "POST",
-  headers: {
-    "Content-Type": "text/plain;charset=UTF-8"
-  },
-  body: JSON.stringify({
-    adminKey: key,
-    tenants,
-    charges,
-    payments,
-    waivers
-  })
-});
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain;charset=UTF-8"
+      },
+      body: JSON.stringify({
+        adminKey: key,
+        tenants,
+        charges,
+        payments,
+        waivers
+      })
+    });
 
     const result = await response.json();
+
     if (!response.ok) {
-  throw new Error(
-    (result.error || "সিঙ্ক ব্যর্থ") +
-    " | " + (result.details || "বিস্তারিত পাওয়া যায়নি")
-  );
-}
+      throw new Error(
+        (result.error || "সিঙ্ক ব্যর্থ") +
+        " | " + (result.details || "বিস্তারিত পাওয়া যায়নি")
+      );
+    }
 
     alert("সিঙ্ক সফল হয়েছে। ভাড়াটিয়া: " + result.tenants);
+
   } catch (error) {
     alert("সিঙ্ক হয়নি: " + error.message);
   }
 }
+
 window.syncTenantPortal = syncTenantPortal;
