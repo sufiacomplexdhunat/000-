@@ -213,12 +213,18 @@ async function syncTenantPortal() {
 
   try {
     const response = await fetch(SUFIA_PORTAL_URL + "/api/sync", {
-      method: "POST",
-      headers: {
-  "Content-Type": "text/plain;charset=UTF-8"
-},
-body: JSON.stringify({ adminKey: key, tenants, charges, payments, waivers })
-    });
+  method: "POST",
+  headers: {
+    "Content-Type": "text/plain;charset=UTF-8"
+  },
+  body: JSON.stringify({
+    adminKey: key,
+    tenants,
+    charges,
+    payments,
+    waivers
+  })
+});
 
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "সিঙ্ক ব্যর্থ");
