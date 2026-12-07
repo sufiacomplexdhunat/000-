@@ -227,7 +227,12 @@ async function syncTenantPortal() {
 });
 
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "সিঙ্ক ব্যর্থ");
+    if (!response.ok) {
+  throw new Error(
+    (result.error || "সিঙ্ক ব্যর্থ") +
+    " | " + (result.details || "বিস্তারিত পাওয়া যায়নি")
+  );
+}
 
     alert("সিঙ্ক সফল হয়েছে। ভাড়াটিয়া: " + result.tenants);
   } catch (error) {
