@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], KEY='rent_manager_free_v1';
 let db=JSON.parse(localStorage.getItem(KEY)||'null')||{admin:{phone:'01700000000',password:'ChangeMe123!'},units:[],tenants:[],charges:[],payments:[],receiptSeq:0};
 if(!db.receiptResetV2){db.receiptSeq=0;db.receiptResetV2=true;localStorage.setItem(KEY,JSON.stringify(db))}
-db.units||=[];db.tenants||=[];db.charges||=[];db.payments||[];db.waivers||=[];db.tenants.forEach(t=>{if(t.active===undefined)t.active=true});
+db.units||=[];db.tenants||=[];db.charges||=[];db.payments||=[];db.waivers||=[];db.tenants.forEach(t=>{if(t.active===undefined)t.active=true});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),monthNow=()=>{let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')},money=n=>'৳'+Number(n||0).toLocaleString('bn-BD');
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -31,17 +31,24 @@ function printHTML(html){
  w.document.write(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>সুফিয়া কমপ্লেক্স - প্রিন্ট</title><style>
  @page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:system-ui,'Noto Sans Bengali',sans-serif;padding:0;color:#111}
  .receipt-paper{border:1px solid #333;padding:12px;height:125mm;margin-bottom:3mm;page-break-inside:avoid}
- .receipt-paper h3{text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}td,th{border:1px solid #777;padding:6px;text-align:left}
+ .receipt-paper h3{text-align:center}
+ .receipt-layout{display:grid;grid-template-columns:minmax(0,1fr) 30mm;gap:5mm;align-items:center;min-height:82mm}
+ .receipt-details{min-width:0}
+ .receipt-qr{width:28mm;height:28mm;object-fit:contain;justify-self:center}
+ table{width:100%;border-collapse:collapse;font-size:12px}td,th{border:1px solid #777;padding:6px;text-align:left}
  h2{text-align:center} @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
  </style></head><body>${html}</body></html>`);
  w.document.close();w.focus();
- setTimeout(()=>{try{if(!w.closed)w.print()}catch(e){}},700);
+ const imgs=[...w.document.images];
+ Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{
+   img.onload=resolve;img.onerror=resolve;setTimeout(resolve,5000);
+ }))).then(()=>{try{if(!w.closed)w.print()}catch(e){}});
 }
 function printTenant(id){let t=db.tenants.find(x=>x.id===id);printHTML(`<h2>ভাড়াটিয়ার তথ্য</h2><p>নাম: ${esc(t.name)}</p><p>হিসাব নম্বর: ${esc(t.accountNo||'—')}</p><p>রুম: ${esc(room(t))}</p><p>মোবাইল: ${esc(t.phone||'—')}</p><p>ঠিকানা: ${esc(t.address||'—')}</p><p>এনআইডি: ${esc(t.nid||'—')}</p><p>মাসিক ভাড়া: ${money(t.rent)}</p><p>জমা: ${money(t.deposit)}</p>`)}
 function printTenantList(){let rows=db.tenants.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.name)}</td><td>${esc(t.accountNo||'—')}</td><td>${esc(room(t))}</td><td>${esc(t.phone||'—')}</td><td>${money(t.rent)}</td><td>${t.active===false?'বন্ধ':'চালু'}</td></tr>`).join('');printHTML(`<h2 style="text-align:center">সুফিয়া কমপ্লেক্স — ভাড়াটিয়া তালিকা</h2><table><tr><th>ক্রম</th><th>নাম</th><th>হিসাব</th><th>রুম</th><th>মোবাইল</th><th>ভাড়া</th><th>অবস্থা</th></tr>${rows}</table>`)}
 function renderBills(){let a=db.charges.map(c=>({...c,paid:billPaid(c),waived:waived(c)})).filter(c=>Number(c.amount)>c.paid+c.waived);$('#billList').innerHTML=a.map(c=>`<div class="bill"><div class="row"><div><b>${esc(tname(c.tenant))}</b><div>${esc(c.month)} | ${esc(c.type)} | বিল ${money(c.amount)} | ছাড় ${money(c.waived)} | বাকি ${money(c.amount-c.paid-c.waived)}</div></div><button class="smallbtn" onclick="collect('${c.id}')">আদায়</button></div></div>`).join('')||'<p>কোনো বকেয়া বিল নেই।</p>'}
 function nextReceiptNo(){db.receiptSeq=(Number(db.receiptSeq)||0)+1;return 'A '+String(db.receiptSeq).padStart(3,'0')}
-function collect(id){let c=db.charges.find(x=>x.id===id);if(!c)return;let left=Number(c.amount)-billPaid(c)-waived(c);let n=Number(prompt(`আদায়ের পরিমাণ লিখুন (সর্বোচ্চ ${left})`,left));if(!n||n<=0||n>left)return;let d=new Date(),dateValue=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');let wrap=document.createElement('div');wrap.style.cssText='position:fixed;inset:0;background:#0008;z-index:9999;display:grid;place-items:center;padding:16px';wrap.innerHTML='<div style="background:white;color:#17251c;padding:22px;border-radius:12px;width:min(360px,100%)"><h3>রসিদের তারিখ ও নম্বর</h3><label>তারিখ <input id="paymentDatePicker" type="date" style="display:block;width:100%;padding:12px;margin:10px 0"></label><label>রসিদ নম্বর <input id="paymentReceiptNo" type="text" style="display:block;width:100%;padding:12px;margin:10px 0"></label><div class="actions"><button id="cancelPaymentDate" class="secondary">বাতিল</button><button id="confirmPaymentDate">নিশ্চিত</button></div></div>';document.body.append(wrap);let picker=wrap.querySelector('#paymentDatePicker'),ri=wrap.querySelector('#paymentReceiptNo');picker.value=dateValue;ri.value='A '+String((Number(db.receiptSeq)||0)+1).padStart(3,'0');wrap.querySelector('#cancelPaymentDate').onclick=()=>wrap.remove();wrap.querySelector('#confirmPaymentDate').onclick=()=>{if(!picker.value||!ri.value.trim())return alert('তারিখ ও রসিদ নম্বর দিন');let no=ri.value.trim(),m=no.match(/^A\s*(\d+)$/i);if(m)db.receiptSeq=Math.max(Number(db.receiptSeq)||0,Number(m[1]));else db.receiptSeq=(Number(db.receiptSeq)||0)+1;let p={id:uid(),tenant:c.tenant,date:picker.value,month:c.month,type:c.type,amount:n,receiptNo:no};db.payments.push(p);wrap.remove();save();printReceipt(p.id)}}
+function collect(id){let c=db.charges.find(x=>x.id===id);if(!c)return;let left=Number(c.amount)-billPaid(c)-waived(c);let n=Number(prompt(`আদায়ের পরিমাণ লিখুন (সর্বোচ্চ ${left})`,left));if(!n||n<=0||n>left)return;let d=new Date(),dateValue=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');let wrap=document.createElement('div');wrap.style.cssText='position:fixed;inset:0;background:#0008;z-index:9999;display:grid;place-items:center;padding:16px';wrap.innerHTML='<div style="background:white;color:#17251c;padding:22px;border-radius:12px;width:min(360px,100%)"><h3>রসিদের তারিখ ও নম্বর</h3><label>তারিখ <input id="paymentDatePicker" type="date" style="display:block;width:100%;padding:12px;margin:10px 0"></label><label>রসিদ নম্বর <input id="paymentReceiptNo" type="text" style="display:block;width:100%;padding:12px;margin:10px 0"></label><div class="actions"><button id="cancelPaymentDate" class="secondary">বাতিল</button><button id="confirmPaymentDate">নিশ্চিত</button></div></div>';document.body.append(wrap);let picker=wrap.querySelector('#paymentDatePicker'),ri=wrap.querySelector('#paymentReceiptNo');picker.value=dateValue;ri.value='A '+String((Number(db.receiptSeq)||0)+1).padStart(3,'0');wrap.querySelector('#cancelPaymentDate').onclick=()=>wrap.remove();wrap.querySelector('#confirmPaymentDate').onclick=()=>{if(!picker.value||!ri.value.trim())return alert('তারিখ ও রসিদ নম্বর দিন');let no=ri.value.trim(),m=no.match(/^A\s*(\d+)$/i);if(m)db.receiptSeq=Math.max(Number(db.receiptSeq)||0,Number(m[1]));else db.receiptSeq=(Number(db.receiptSeq)||0)+1;let p={id:uid(),tenant:c.tenant,date:picker.value,month:c.month,type:c.type,amount:n,receiptNo:no};ensureReceiptQrToken(p);db.payments.push(p);wrap.remove();save();printReceipt(p.id)}}
 function localToday(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function submitManualPayment(e){
  e.preventDefault();
@@ -62,6 +69,7 @@ function submitManualPayment(e){
  if(m)db.receiptSeq=Math.max(Number(db.receiptSeq)||0,Number(m[1]));
  else if(!customNo)db.receiptSeq=(Number(db.receiptSeq)||0)+1;
  let payment={id:uid(),tenant,date,month,type:'ভাড়া',amount,receiptNo:no};
+ ensureReceiptQrToken(payment);
  db.payments.push(payment);
  $('#manualPaymentForm').reset();$('#manualMonth').value=monthNow();$('#manualDate').value=localToday();
  save();alert('ম্যানুয়াল ভাড়া আদায় সংরক্ষণ হয়েছে।');printReceipt(payment.id);
@@ -69,8 +77,47 @@ function submitManualPayment(e){
 function deleteReceipt(id){let p=db.payments.find(x=>x.id===id);if(!p||!confirm(`রসিদ ${p.receiptNo} মুছে আদায়ের তথ্যও মুছে ফেলবেন?`))return;db.payments=db.payments.filter(x=>x.id!==id);save()}
 function renderReceipts(){let q=($('#receiptSearch')?.value||'').toLowerCase();$('#receiptList').innerHTML=[...db.payments].reverse().filter(p=>(p.receiptNo+' '+tname(p.tenant)).toLowerCase().includes(q)).map(p=>`<div class="receipt"><div class="row"><div><b>রসিদ নং ${esc(p.receiptNo)}</b><div>${esc(tname(p.tenant))} | ${esc(p.date)} | ${money(p.amount)}</div></div><div><button class="smallbtn" onclick="printReceipt('${p.id}')">পুনরায় প্রিন্ট</button> <button class="smallbtn danger" onclick="deleteReceipt('${p.id}')">মুছুন</button></div></div></div>`).join('')||'<p>কোনো রসিদ পাওয়া যায়নি।</p>'}
 function amountInBanglaWords(value){let n=Math.floor(Math.abs(Number(value)||0));if(n===0)return'শূন্য';const a=['','এক','দুই','তিন','চার','পাঁচ','ছয়','সাত','আট','নয়','দশ','এগারো','বারো','তেরো','চৌদ্দ','পনেরো','ষোলো','সতেরো','আঠারো','উনিশ','বিশ','একুশ','বাইশ','তেইশ','চব্বিশ','পঁচিশ','ছাব্বিশ','সাতাশ','আটাশ','ঊনত্রিশ','ত্রিশ','একত্রিশ','বত্রিশ','তেত্রিশ','চৌত্রিশ','পঁয়ত্রিশ','ছত্রিশ','সাঁইত্রিশ','আটত্রিশ','ঊনচল্লিশ','চল্লিশ','একচল্লিশ','বিয়াল্লিশ','তেতাল্লিশ','চুয়াল্লিশ','পঁয়তাল্লিশ','ছেচল্লিশ','সাতচল্লিশ','আটচল্লিশ','ঊনপঞ্চাশ','পঞ্চাশ','একান্ন','বাহান্ন','তিপ্পান্ন','চুয়ান্ন','পঞ্চান্ন','ছাপ্পান্ন','সাতান্ন','আটান্ন','ঊনষাট','ষাট','একষট্টি','বাষট্টি','তেষট্টি','চৌষট্টি','পঁয়ষট্টি','ছেষট্টি','সাতষট্টি','আটষট্টি','ঊনসত্তর','সত্তর','একাত্তর','বাহাত্তর','তিয়াত্তর','চুয়াত্তর','পঁচাত্তর','ছিয়াত্তর','সাতাত্তর','আটাত্তর','ঊনআশি','আশি','একাশি','বিরাশি','তিরাশি','চুরাশি','পঁচাশি','ছিয়াশি','সাতাশি','আটাশি','ঊননব্বই','নব্বই','একানব্বই','বিরানব্বই','তিরানব্বই','চুরানব্বই','পঁচানব্বই','ছিয়ানব্বই','সাতানব্বই','আটানব্বই','নিরানব্বই'];let out=[];for(let [v,l] of [[10000000,'কোটি'],[100000,'লক্ষ'],[1000,'হাজার'],[100,'শত']])if(n>=v){let q=Math.floor(n/v);out.push(q<100?a[q]:String(q));out.push(l);n%=v}if(n)out.push(a[n]||String(n));return out.join(' ')}
-function receiptMarkup(p,copy){let t=db.tenants.find(x=>x.id===p.tenant)||{};let [y,m]=String(p.month||'').split('-');let months=['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];let monthLabel=(months[Number(m)-1]||p.month)+' '+(y||'');return `<div class="receipt-paper"><h3>সুফিয়া কমপ্লেক্স</h3><p style="text-align:center;margin-top:-8px">ধুনট, বগুড়া</p><p style="text-align:center">ভাড়া আদায়ের রসিদ — ${copy}</p><hr><p>রসিদ নং: ${esc(p.receiptNo)} | তারিখ: ${esc(p.date)}</p><p>ভাড়াটিয়া: ${esc(t.name||'')}</p><p>হিসাব: ${esc(t.accountNo||'—')} | রুম: ${esc(room(t))}</p><p>মাস: ${esc(monthLabel)} | বিবরণ: ${esc(p.type)}</p><p>আদায়কৃত টাকা: <b>${money(p.amount)}</b></p><p>কথায়: <b>${amountInBanglaWords(p.amount)} টাকা মাত্র</b></p><p>গ্রহণকারীর স্বাক্ষর: __________________</p></div>`}
-function printReceipt(id){let p=db.payments.find(x=>x.id===id);if(!p)return;printHTML(receiptMarkup(p,'ভাড়াটিয়ার কপি')+receiptMarkup(p,'মালিকের কপি'))}
+function ensureReceiptQrToken(p){
+ if(!p.qrToken){
+  const bytes=new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  p.qrToken=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+ }
+ return p.qrToken;
+}
+function receiptMarkup(p,copy){
+ let t=db.tenants.find(x=>x.id===p.tenant)||{};
+ let [y,m]=String(p.month||'').split('-');
+ let months=['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
+ let monthLabel=(months[Number(m)-1]||p.month)+' '+(y||'');
+ let token=ensureReceiptQrToken(p);
+ localStorage.setItem(KEY,JSON.stringify(db));
+ let receiptUrl=SUFIA_PORTAL_URL+'/?receipt='+encodeURIComponent(token);
+ let qrUrl='https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data='+encodeURIComponent(receiptUrl);
+ return `<div class="receipt-paper">
+ <h3>সুফিয়া কমপ্লেক্স</h3>
+ <p style="text-align:center;margin-top:-8px">ধুনট, বগুড়া</p>
+ <p style="text-align:center">ভাড়া আদায়ের রসিদ — ${copy}</p>
+ <hr>
+ <div class="receipt-layout">
+  <div class="receipt-details">
+   <p>রসিদ নং: ${esc(p.receiptNo)} | তারিখ: ${esc(p.date)}</p>
+   <p>ভাড়াটিয়া: ${esc(t.name||'')}</p>
+   <p>হিসাব: ${esc(t.accountNo||'—')} | রুম: ${esc(room(t))}</p>
+   <p>মাস: ${esc(monthLabel)} | বিবরণ: ${esc(p.type)}</p>
+   <p>আদায়কৃত টাকা: <b>${money(p.amount)}</b></p>
+   <p>কথায়: <b>${amountInBanglaWords(p.amount)} টাকা মাত্র</b></p>
+   <p>গ্রহণকারীর স্বাক্ষর: __________________</p>
+  </div>
+  <img class="receipt-qr" src="${qrUrl}" alt="রসিদ যাচাই QR কোড">
+ </div>
+ </div>`;
+}
+function printReceipt(id){
+ let p=db.payments.find(x=>x.id===id);
+ if(!p)return;
+ printHTML(receiptMarkup(p,'ভাড়াটিয়ার কপি')+receiptMarkup(p,'মালিকের কপি'));
+}
 function monthLabel(m){let [y,n]=m.split('-');return ['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'][Number(n)-1]+' '+y}
 function statementHTML(id){let cs=db.charges.filter(c=>c.tenant===id),ws=db.waivers.filter(w=>w.tenant===id),ps=db.payments.filter(p=>p.tenant===id),months=[...new Set([...cs,...ws,...ps].map(x=>x.month))].sort();let rows=months.map(m=>{let bill=cs.filter(x=>x.month===m).reduce((s,x)=>s+Number(x.amount),0),waive=ws.filter(x=>x.month===m).reduce((s,x)=>s+Number(x.amount),0),paid=ps.filter(x=>x.month===m).reduce((s,x)=>s+Number(x.amount),0);return `<tr><td>${monthLabel(m)}</td><td>${money(bill)}</td><td>${money(waive)}</td><td>${money(paid)}</td><td>${money(bill-waive-paid)}</td><td>${ps.filter(x=>x.month===m).map(x=>esc(x.receiptNo)).join(', ')||'—'}</td></tr>`}).join('');return `<table><tr><th>মাস</th><th>মোট বিল</th><th>ছাড়</th><th>আদায়</th><th>বকেয়া</th><th>রসিদ নম্বর</th></tr>${rows}</table>`}
 function renderStatement(){let id=$('#statementTenant')?.value;if(!$('#statementView'))return;if(!id){$('#statementView').innerHTML='<p>ভাড়াটিয়া নির্বাচন করুন।</p>';return}let t=db.tenants.find(x=>x.id===id),b=totals(id);$('#statementView').innerHTML=`<div class="card"><h3>${esc(t?.name||'')} — ${esc(room(t||{}))}</h3><p>মোট বিল: ${money(b.charge+waiversTotal(id))} | ছাড়: ${money(waiversTotal(id))} | আদায়: ${money(b.paid)} | বকেয়া: ${money(Math.max(0,b.due))}</p>${statementHTML(id)}<button onclick="printStatement('${id}')">বিবরণী প্রিন্ট</button></div>`}
@@ -89,12 +136,12 @@ $('#saveLogin').onclick=()=>{if($('#newPhone').value.trim())db.admin.phone=$('#n
 $('#tenantSearch').oninput=renderTenants;$('#clearTenant').onclick=clearForm;$('#closeModal').onclick=()=>$('#modal').hidden=true;$$('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));$('#loginBtn').onclick=()=>{if($('#loginPhone').value===db.admin.phone&&$('#loginPass').value===db.admin.password){sessionStorage.setItem('rentLogged','1');start()}else alert('মোবাইল বা পাসওয়ার্ড সঠিক নয়')};$('#logoutBtn').onclick=()=>{sessionStorage.removeItem('rentLogged');location.reload()};
 function start(){$('#login').hidden=true;$('#app').hidden=false;ensureBills();refreshMonths();render()}
 if(sessionStorage.getItem('rentLogged'))start();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));
+
 /* সুফিয়া কমপ্লেক্স: ভাড়া আদায় আপডেট */
 function renderBills(){
   if (!document.getElementById('rentCollectionPanels')) {
     const host = document.getElementById('billList');
     if (!host) return;
-
     host.outerHTML = `
       <div id="rentCollectionPanels">
         <div class="card">
@@ -111,145 +158,72 @@ function renderBills(){
           <div id="currentDueList"></div>
         </div>
       </div>`;
-
-    document.getElementById('collectionSearch')
-      .addEventListener('input', renderBills);
+    document.getElementById('collectionSearch').addEventListener('input', renderBills);
   }
-
   const q = (document.getElementById('collectionSearch')?.value || '').trim().toLowerCase();
   const currentMonth = monthNow();
-
   const unpaid = db.charges.map(c => {
     const tenant = db.tenants.find(t => t.id === c.tenant);
-    return {
-      ...c,
-      paid: billPaid(c),
-      waived: waived(c),
-      account: tenant?.accountNo || ''
-    };
-  }).filter(c =>
-    Number(c.amount) > c.paid + c.waived &&
-    (!q || String(c.account).toLowerCase().includes(q))
-  );
-
+    return {...c,paid:billPaid(c),waived:waived(c),account:tenant?.accountNo||''};
+  }).filter(c => Number(c.amount)>c.paid+c.waived && (!q||String(c.account).toLowerCase().includes(q)));
   const past = unpaid.filter(c => c.month < currentMonth);
   const current = unpaid.filter(c => c.month === currentMonth);
-
   const card = c => `
     <div class="bill">
       <div class="row">
         <div>
           <b>${esc(tname(c.tenant))}</b>
-          <div>
-            হিসাব: ${esc(c.account || '—')} |
-            ${esc(c.month || '—')} |
-            ${esc(c.type || 'ভাড়া')} |
-            বিল ${money(c.amount)} |
-            ছাড় ${money(c.waived)} |
-            বাকি ${money(Number(c.amount) - c.paid - c.waived)}
-          </div>
+          <div>হিসাব: ${esc(c.account||'—')} | ${esc(c.month||'—')} | ${esc(c.type||'ভাড়া')} | বিল ${money(c.amount)} | ছাড় ${money(c.waived)} | বাকি ${money(Number(c.amount)-c.paid-c.waived)}</div>
         </div>
         <button class="smallbtn" onclick="collect('${c.id}')">আদায়</button>
       </div>
     </div>`;
-
-  document.getElementById('pastDueList').innerHTML =
-    past.map(card).join('') || '<p>বিগত মাসের কোনো বকেয়া নেই।</p>';
-
-  document.getElementById('currentDueList').innerHTML =
-    current.map(card).join('') || '<p>চলতি মাসের কোনো বকেয়া নেই।</p>';
+  document.getElementById('pastDueList').innerHTML=past.map(card).join('')||'<p>বিগত মাসের কোনো বকেয়া নেই।</p>';
+  document.getElementById('currentDueList').innerHTML=current.map(card).join('')||'<p>চলতি মাসের কোনো বকেয়া নেই।</p>';
 }
+if (document.getElementById('billList') || document.getElementById('rentCollectionPanels')) renderBills();
 
-if (document.getElementById('billList') ||
-    document.getElementById('rentCollectionPanels')) {
-  renderBills();
+/* Sufia Complex Tenant Portal Sync */
+const SUFIA_PORTAL_URL="https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
+
+async function syncTenantPortal(){
+ const key=prompt("গোপন ADMIN_KEY লিখুন:");
+ if(!key)return;
+ (db.payments||[]).forEach(ensureReceiptQrToken);
+ localStorage.setItem(KEY,JSON.stringify(db));
+ const tenants=(db.tenants||[]).map(t=>({
+  id:String(t.id),accountNo:String(t.accountNo||"").trim(),
+  name:t.name||"",phone:t.phone||"",room:room(t),unit:String(t.unit||""),
+  address:t.address||"",rent:Number(t.rent)||0,
+  active:t.active!==false&&t.active!==0
+ }));
+ const accountById=new Map((db.tenants||[]).map(t=>[String(t.id),String(t.accountNo||"").trim()]));
+ const charges=(db.charges||[]).map(x=>({
+  id:String(x.id),tenantId:String(x.tenant),
+  accountNo:accountById.get(String(x.tenant))||"",
+  month:x.month||"",amount:Number(x.amount)||0,title:x.type||"ভাড়া"
+ })).filter(x=>x.accountNo);
+ const payments=(db.payments||[]).map(x=>({
+  id:String(x.id),tenantId:String(x.tenant),
+  accountNo:accountById.get(String(x.tenant))||"",
+  receiptNo:x.receiptNo||"",month:x.month||"",
+  amount:Number(x.amount)||0,paidAt:x.date||"",
+  qrToken:x.qrToken||""
+ })).filter(x=>x.accountNo);
+ const waivers=(db.waivers||[]).map(x=>({
+  id:String(x.id),tenantId:String(x.tenant),
+  accountNo:accountById.get(String(x.tenant))||"",
+  month:x.month||"",amount:Number(x.amount)||0,
+  reason:x.reason||"",type:x.type||""
+ })).filter(x=>x.accountNo);
+ try{
+  const response=await fetch(SUFIA_PORTAL_URL+"/api/sync",{
+   method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},
+   body:JSON.stringify({adminKey:key,tenants,charges,payments,waivers})
+  });
+  const result=await response.json();
+  if(!response.ok)throw new Error((result.error||"সিঙ্ক ব্যর্থ")+" | "+(result.details||"বিস্তারিত পাওয়া যায়নি"));
+  alert("সিঙ্ক সফল হয়েছে। ভাড়াটিয়া: "+result.tenants);
+ }catch(error){alert("সিঙ্ক হয়নি: "+error.message)}
 }
-
-// Sufia Complex Tenant Portal Sync
-const SUFIA_PORTAL_URL =
-  "https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
-
-async function syncTenantPortal() {
-  const key = prompt("গোপন ADMIN_KEY লিখুন:");
-  if (!key) return;
-
-  const tenants = (db.tenants || []).map(t => ({
-    id: String(t.id),
-    accountNo: String(t.accountNo || "").trim(),
-    name: t.name || "",
-    phone: t.phone || "",
-    room: room(t),
-    unit: String(t.unit || ""),
-    address: t.address || "",
-    rent: Number(t.rent) || 0,
-    active: t.active !== false && t.active !== 0
-  }));
-
-  const accountById = new Map(
-    (db.tenants || []).map(t => [
-      String(t.id),
-      String(t.accountNo || "").trim()
-    ])
-  );
-
-  const charges = (db.charges || []).map(x => ({
-    id: String(x.id),
-    tenantId: String(x.tenant),
-    accountNo: accountById.get(String(x.tenant)) || "",
-    month: x.month || "",
-    amount: Number(x.amount) || 0,
-    title: x.type || "ভাড়া"
-  })).filter(x => x.accountNo);
-
-  const payments = (db.payments || []).map(x => ({
-    id: String(x.id),
-    tenantId: String(x.tenant),
-    accountNo: accountById.get(String(x.tenant)) || "",
-    receiptNo: x.receiptNo || "",
-    month: x.month || "",
-    amount: Number(x.amount) || 0,
-    paidAt: x.date || ""
-  })).filter(x => x.accountNo);
-
-  const waivers = (db.waivers || []).map(x => ({
-    id: String(x.id),
-    tenantId: String(x.tenant),
-    accountNo: accountById.get(String(x.tenant)) || "",
-    month: x.month || "",
-    amount: Number(x.amount) || 0,
-    reason: x.reason || "",
-    type: x.type || ""
-  })).filter(x => x.accountNo);
-
-  try {
-    const response = await fetch(SUFIA_PORTAL_URL + "/api/sync", {
-      method: "POST",
-      headers: {
-        "Content-Type": "text/plain;charset=UTF-8"
-      },
-      body: JSON.stringify({
-        adminKey: key,
-        tenants,
-        charges,
-        payments,
-        waivers
-      })
-    });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        (result.error || "সিঙ্ক ব্যর্থ") +
-        " | " + (result.details || "বিস্তারিত পাওয়া যায়নি")
-      );
-    }
-
-    alert("সিঙ্ক সফল হয়েছে। ভাড়াটিয়া: " + result.tenants);
-
-  } catch (error) {
-    alert("সিঙ্ক হয়নি: " + error.message);
-  }
-}
-
-window.syncTenantPortal = syncTenantPortal;
+window.syncTenantPortal=syncTenantPortal;
