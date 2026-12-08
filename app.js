@@ -227,3 +227,127 @@ async function syncTenantPortal(){
  }catch(error){alert("সিঙ্ক হয়নি: "+error.message)}
 }
 window.syncTenantPortal=syncTenantPortal;
+
+/* ===== ভাড়াটিয়ার সংশোধনের আবেদন: মালিক প্যানেল ===== */
+(function () {
+  const PORTAL = "https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
+  let adminKey = "";
+
+  const nav = document.querySelector("nav");
+  const app = document.querySelector("#app");
+
+  if (!nav || !app || document.querySelector('[data-tab="correctionRequests"]')) {
+    return;
+  }
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.dataset.tab = "correctionRequests";
+  btn.textContent = "ভাড়াটিয়ার সংশোধনের আবেদন";
+  nav.appendChild(btn);
+
+  const page = document.createElement("section");
+  page.id = "correctionRequests";
+  page.className = "page";
+  page.hidden = true;
+  page.innerHTML = `
+    <h2>ভাড়াটিয়ার সংশোধনের আবেদন</h2>
+    <button type="button" id="refreshCorrectionRequests">আবেদন রিফ্রেশ করুন</button>
+    <div id="correctionRequestList">আবেদন দেখতে রিফ্রেশ করুন</div>
+  `;
+  app.appendChild(page);
+
+  async function loadRequests() {
+    const list = document.querySelector("#correctionRequestList");
+    if (!adminKey) {
+      adminKey = prompt("গোপন ADMIN_KEY লিখুন:");
+      if (!adminKey) {
+        list.textContent = "ADMIN_KEY ছাড়া আবেদন দেখা যাবে না।";
+        return;
+      }
+    }
+
+    list.textContent = "আবেদন লোড হচ্ছে...";
+
+    try {
+      const response = await fetch(PORTAL + "/api/admin/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adminKey })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        adminKey = "";
+        throw new Error(data.error || "আবেদন লোড করা যায়নি");
+      }
+
+      if (!data.requests || !data.requests.length) {
+        list.textContent = "এখনো কোনো আবেদন পাওয়া যায়নি।";
+        return;
+      }
+
+      list.innerHTML = data.requests.map(r => `
+        <div style="border:1px solid #ccc;padding:12px;margin:10px 0;border-radius:8px">
+          <p><b>হিসাব নম্বর:</b> ${esc(String(r.account_no || ""))}</p>
+          <p><b>তারিখ:</b> ${esc(String(r.created_at || ""))}</p>
+          <p><b>আবেদন:</b><br>${esc(String(r.message || ""))}</p>
+          <p><b>অবস্থা:</b> ${esc(String(r.status || "নতুন"))}</p>
+          ${r.reply ? `<p><b>মালিকের উত্তর:</b><br>${esc(String(r.reply))}</p>` : ""}
+          <textarea id="reply-${Number(r.id)}" rows="3" style="width:100%;box-sizing:border-box" placeholder="ভাড়াটিয়াকে উত্তর লিখুন"></textarea>
+          <button type="button" data-reply-id="${Number(r.id)}">উত্তর পাঠান</button>
+        </div>
+      `).join("");
+
+      list.querySelectorAll("[data-reply-id]").forEach(button => {
+        button.addEventListener("click", async () => {
+          const id = Number(button.dataset.replyId);
+          const input = document.querySelector("#reply-" + id);
+          const reply = input.value.trim();
+
+          if (!reply) {
+            alert("উত্তর লিখুন");
+            return;
+          }
+
+          button.disabled = true;
+          button.textContent = "পাঠানো হচ্ছে...";
+
+          try {
+            const res = await fetch(PORTAL + "/api/admin/reply", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ adminKey, id, reply })
+            });
+
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error || "উত্তর পাঠানো যায়নি");
+
+            alert("উত্তর পাঠানো হয়েছে");
+            await loadRequests();
+          } catch (error) {
+            alert(error.message);
+            button.disabled = false;
+            button.textContent = "উত্তর পাঠান";
+          }
+        });
+      });
+
+    } catch (error) {
+      list.textContent = error.message;
+    }
+  }
+
+  btn.addEventListener("click", () => {
+    showTab("correctionRequests");
+    loadRequests();
+  });
+
+  document.querySelector("#refreshCorrectionRequests")
+    .addEventListener("click", loadRequests);
+
+  window.addEventListener("beforeunload", () => {
+    adminKey = "";
+  });
+})();
