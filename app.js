@@ -312,96 +312,151 @@ window.syncTenantPortal=syncTenantPortal;
     `;
   }
 
-  async function loadRequests() {
-    const list = document.querySelector("#correctionRequestList");
+  
+async function loadRequests() {
+  const list = document.querySelector("#correctionRequestList");
 
+  if (!adminKey) {
+    adminKey = prompt("গোপন ADMIN_KEY লিখুন:");
     if (!adminKey) {
-      adminKey = prompt("গোপন ADMIN_KEY লিখুন:");
-      if (!adminKey) {
-        list.textContent = "ADMIN_KEY ছাড়া আবেদন দেখা যাবে না।";
-        return;
-      }
-    }
-
-    list.textContent = "আবেদন লোড হচ্ছে...";
-
-    try {
-      const response = await fetch(PORTAL + "/api/admin/requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ adminKey })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) throw new Error(data.error || "আবেদন লোড করা যায়নি");
-
-      if (!data.requests || !data.requests.length) {
-        list.textContent = "এখনো কোনো আবেদন পাওয়া যায়নি।";
-        return;
-      }
-
-      list.innerHTML = data.requests.map(r => {
-        const id = Number(r.id);
-
-        return `
-          <div style="border:1px solid #bbb;padding:14px;margin:12px 0;border-radius:9px">
-            <h3>হিসাব নম্বর: ${esc(r.account_no || "")}</h3>
-            <p><b>আবেদনের তারিখ:</b> ${esc(r.created_at || "")}</p>
-            <p><b>পরিবর্তনের বিবরণ:</b></p>
-            ${showChanges(r.old_data, r.new_data)}
-            <p><b>কারণ/বার্তা:</b><br>${esc(r.message || "কোনো কারণ লেখা হয়নি")}</p>
-            <p><b>অবস্থা:</b> ${esc(r.status || "নতুন")}</p>
-            ${r.reply ? `<p><b>মালিকের উত্তর:</b><br>${esc(r.reply)}</p>` : ""}
-            <label>ভাড়াটিয়াকে উত্তর লিখুন
-              <textarea id="reply-${id}" rows="3" style="width:100%;box-sizing:border-box"></textarea>
-            </label>
-            <button type="button" data-reply-id="${id}">উত্তর পাঠান</button>
-          </div>
-        `;
-      }).join("");
-
-      list.querySelectorAll("[data-reply-id]").forEach(button => {
-        button.addEventListener("click", async () => {
-          const id = Number(button.dataset.replyId);
-          const input = document.querySelector("#reply-" + id);
-          const reply = input.value.trim();
-
-          if (!reply) return alert("উত্তর লিখুন");
-
-          button.disabled = true;
-          button.textContent = "পাঠানো হচ্ছে...";
-
-          try {
-            const res = await fetch(PORTAL + "/api/admin/reply", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ adminKey, id, reply })
-            });
-
-            const result = await res.json();
-            if (!res.ok) throw new Error(result.error || "উত্তর পাঠানো যায়নি");
-
-            alert("উত্তর পাঠানো হয়েছে");
-            await loadRequests();
-          } catch (error) {
-            alert(error.message);
-            button.disabled = false;
-            button.textContent = "উত্তর পাঠান";
-          }
-        });
-      });
-
-    } catch (error) {
-      list.textContent = error.message;
+      list.textContent = "ADMIN_KEY ছাড়া আবেদন দেখা যাবে না।";
+      return;
     }
   }
 
-  btn.addEventListener("click", () => {
-    showTab("correctionRequests");
-    loadRequests();
-  });
+  list.textContent = "আবেদন লোড হচ্ছে...";
 
-  document.querySelector("#refreshCorrectionRequests")
-    .addEventListener("click", loadRequests);
+  try {
+    const response = await fetch(PORTAL + "/api/admin/requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ adminKey })
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "আবেদন লোড করা যায়নি");
+
+    if (!data.requests || !data.requests.length) {
+      list.textContent = "এখনো কোনো আবেদন পাওয়া যায়নি।";
+      return;
+    }
+
+    list.innerHTML = data.requests.map(r => {
+      const id = Number(r.id);
+      const pending = r.decision === "pending";
+
+      return `
+        <div style="border:1px solid #bbb;padding:14px;margin:12px 0;border-radius:9px">
+          <h3>হিসাব নম্বর: ${esc(r.account_no || "")}</h3>
+          <p><b>আবেদনের তারিখ:</b> ${esc(r.created_at || "")}</p>
+          <p><b>পরিবর্তনের বিবরণ:</b></p>
+          ${showChanges(r.old_data, r.new_data)}
+          <p><b>কারণ/বার্তা:</b><br>${esc(r.message || "কোনো কারণ লেখা হয়নি")}</p>
+          <p><b>অবস্থা:</b> ${esc(r.status || "নতুন")}</p>
+          ${r.reply ? `<p><b>মালিকের উত্তর:</b><br>${esc(r.reply)}</p>` : ""}
+
+          ${
+            pending ? `
+              <button type="button" data-decision-id="${id}" data-decision="approve"
+                style="background:#16803c;color:white;padding:9px;margin:5px">
+                অনুমোদন করুন
+              </button>
+              <button type="button" data-decision-id="${id}" data-decision="reject"
+                style="background:#b42318;color:white;padding:9px;margin:5px">
+                প্রত্যাখ্যান করুন
+              </button>
+            ` : `<p>এই আবেদনের সিদ্ধান্ত দেওয়া হয়েছে।</p>`
+          }
+
+          <label>ভাড়াটিয়াকে উত্তর লিখুন
+            <textarea id="reply-${id}" rows="3"
+              style="width:100%;box-sizing:border-box"></textarea>
+          </label>
+          <button type="button" data-reply-id="${id}">উত্তর পাঠান</button>
+        </div>
+      `;
+    }).join("");
+
+    list.querySelectorAll("[data-decision-id]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const id = Number(button.dataset.decisionId);
+        const decision = button.dataset.decision;
+
+        const message = decision === "approve"
+          ? "এই সংশোধন অনুমোদন করবেন? ভাড়াটিয়ার প্রোফাইলের তথ্য পরিবর্তন হবে।"
+          : "এই আবেদন প্রত্যাখ্যান করবেন?";
+
+        if (!confirm(message)) return;
+
+        button.disabled = true;
+        button.textContent = "অপেক্ষা করুন...";
+
+        try {
+          const res = await fetch(PORTAL + "/api/admin/decision", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ adminKey, id, decision })
+          });
+
+          const result = await res.json();
+          if (!res.ok) throw new Error(result.error || "সিদ্ধান্ত পাঠানো যায়নি");
+
+          alert(decision === "approve"
+            ? "আবেদন অনুমোদিত হয়েছে"
+            : "আবেদন প্রত্যাখ্যান করা হয়েছে");
+
+          await loadRequests();
+        } catch (error) {
+          alert(error.message);
+          button.disabled = false;
+          button.textContent = decision === "approve"
+            ? "অনুমোদন করুন"
+            : "প্রত্যাখ্যান করুন";
+        }
+      });
+    });
+
+    list.querySelectorAll("[data-reply-id]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const id = Number(button.dataset.replyId);
+        const input = document.querySelector("#reply-" + id);
+        const reply = input.value.trim();
+
+        if (!reply) return alert("উত্তর লিখুন");
+
+        button.disabled = true;
+        button.textContent = "পাঠানো হচ্ছে...";
+
+        try {
+          const res = await fetch(PORTAL + "/api/admin/reply", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ adminKey, id, reply })
+          });
+
+          const result = await res.json();
+          if (!res.ok) throw new Error(result.error || "উত্তর পাঠানো যায়নি");
+
+          alert("উত্তর পাঠানো হয়েছে");
+          await loadRequests();
+        } catch (error) {
+          alert(error.message);
+          button.disabled = false;
+          button.textContent = "উত্তর পাঠান";
+        }
+      });
+    });
+
+  } catch (error) {
+    list.textContent = error.message;
+  }
+}
+
+btn.addEventListener("click", () => {
+  showTab("correctionRequests");
+  loadRequests();
+});
+
+document.querySelector("#refreshCorrectionRequests")
+  .addEventListener("click", loadRequests);
 })();
