@@ -228,6 +228,7 @@ async function syncTenantPortal(){
 }
 window.syncTenantPortal=syncTenantPortal;
 
+
 /* ===== ভাড়াটিয়ার সংশোধনের আবেদন: মালিক প্যানেল ===== */
 (function () {
   const PORTAL = "https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
@@ -236,9 +237,7 @@ window.syncTenantPortal=syncTenantPortal;
   const nav = document.querySelector("nav");
   const app = document.querySelector("#app");
 
-  if (!nav || !app || document.querySelector('[data-tab="correctionRequests"]')) {
-    return;
-  }
+  if (!nav || !app || document.querySelector('[data-tab="correctionRequests"]')) return;
 
   const btn = document.createElement("button");
   btn.type = "button";
@@ -257,8 +256,65 @@ window.syncTenantPortal=syncTenantPortal;
   `;
   app.appendChild(page);
 
+  function parseData(value) {
+    if (!value) return {};
+    if (typeof value === "object") return value;
+    try { return JSON.parse(value); }
+    catch { return {}; }
+  }
+
+  const labels = {
+    name: "নাম",
+    phone: "মোবাইল নম্বর",
+    room: "বাসা/রুম নম্বর",
+    address: "ঠিকানা"
+  };
+
+  function showChanges(oldValue, newValue) {
+    const oldData = parseData(oldValue);
+    const newData = parseData(newValue);
+
+    const keys = [...new Set([
+      ...Object.keys(oldData),
+      ...Object.keys(newData)
+    ])];
+
+    const changed = keys.filter(key =>
+      Object.prototype.hasOwnProperty.call(newData, key) &&
+      String(oldData[key] ?? "") !== String(newData[key] ?? "")
+    );
+
+    if (!changed.length) {
+      return "<p>পরিবর্তিত তথ্য পাওয়া যায়নি।</p>";
+    }
+
+    return `
+      <table style="width:100%;border-collapse:collapse">
+        <tr>
+          <th style="border:1px solid #ccc;padding:7px">তথ্য</th>
+          <th style="border:1px solid #ccc;padding:7px">আগের তথ্য</th>
+          <th style="border:1px solid #ccc;padding:7px">নতুন তথ্য</th>
+        </tr>
+        ${changed.map(key => `
+          <tr>
+            <td style="border:1px solid #ccc;padding:7px">
+              ${esc(labels[key] || key)}
+            </td>
+            <td style="border:1px solid #ccc;padding:7px">
+              ${esc(oldData[key] ?? "—")}
+            </td>
+            <td style="border:1px solid #ccc;padding:7px">
+              <b>${esc(newData[key] ?? "—")}</b>
+            </td>
+          </tr>
+        `).join("")}
+      </table>
+    `;
+  }
+
   async function loadRequests() {
     const list = document.querySelector("#correctionRequestList");
+
     if (!adminKey) {
       adminKey = prompt("গোপন ADMIN_KEY লিখুন:");
       if (!adminKey) {
@@ -278,27 +334,32 @@ window.syncTenantPortal=syncTenantPortal;
 
       const data = await response.json();
 
-      if (!response.ok) {
-        adminKey = "";
-        throw new Error(data.error || "আবেদন লোড করা যায়নি");
-      }
+      if (!response.ok) throw new Error(data.error || "আবেদন লোড করা যায়নি");
 
       if (!data.requests || !data.requests.length) {
         list.textContent = "এখনো কোনো আবেদন পাওয়া যায়নি।";
         return;
       }
 
-      list.innerHTML = data.requests.map(r => `
-        <div style="border:1px solid #ccc;padding:12px;margin:10px 0;border-radius:8px">
-          <p><b>হিসাব নম্বর:</b> ${esc(String(r.account_no || ""))}</p>
-          <p><b>তারিখ:</b> ${esc(String(r.created_at || ""))}</p>
-          <p><b>আবেদন:</b><br>${esc(String(r.message || ""))}</p>
-          <p><b>অবস্থা:</b> ${esc(String(r.status || "নতুন"))}</p>
-          ${r.reply ? `<p><b>মালিকের উত্তর:</b><br>${esc(String(r.reply))}</p>` : ""}
-          <textarea id="reply-${Number(r.id)}" rows="3" style="width:100%;box-sizing:border-box" placeholder="ভাড়াটিয়াকে উত্তর লিখুন"></textarea>
-          <button type="button" data-reply-id="${Number(r.id)}">উত্তর পাঠান</button>
-        </div>
-      `).join("");
+      list.innerHTML = data.requests.map(r => {
+        const id = Number(r.id);
+
+        return `
+          <div style="border:1px solid #bbb;padding:14px;margin:12px 0;border-radius:9px">
+            <h3>হিসাব নম্বর: ${esc(r.account_no || "")}</h3>
+            <p><b>আবেদনের তারিখ:</b> ${esc(r.created_at || "")}</p>
+            <p><b>পরিবর্তনের বিবরণ:</b></p>
+            ${showChanges(r.old_data, r.new_data)}
+            <p><b>কারণ/বার্তা:</b><br>${esc(r.message || "কোনো কারণ লেখা হয়নি")}</p>
+            <p><b>অবস্থা:</b> ${esc(r.status || "নতুন")}</p>
+            ${r.reply ? `<p><b>মালিকের উত্তর:</b><br>${esc(r.reply)}</p>` : ""}
+            <label>ভাড়াটিয়াকে উত্তর লিখুন
+              <textarea id="reply-${id}" rows="3" style="width:100%;box-sizing:border-box"></textarea>
+            </label>
+            <button type="button" data-reply-id="${id}">উত্তর পাঠান</button>
+          </div>
+        `;
+      }).join("");
 
       list.querySelectorAll("[data-reply-id]").forEach(button => {
         button.addEventListener("click", async () => {
@@ -306,10 +367,7 @@ window.syncTenantPortal=syncTenantPortal;
           const input = document.querySelector("#reply-" + id);
           const reply = input.value.trim();
 
-          if (!reply) {
-            alert("উত্তর লিখুন");
-            return;
-          }
+          if (!reply) return alert("উত্তর লিখুন");
 
           button.disabled = true;
           button.textContent = "পাঠানো হচ্ছে...";
@@ -346,8 +404,4 @@ window.syncTenantPortal=syncTenantPortal;
 
   document.querySelector("#refreshCorrectionRequests")
     .addEventListener("click", loadRequests);
-
-  window.addEventListener("beforeunload", () => {
-    adminKey = "";
-  });
 })();
