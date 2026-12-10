@@ -1,29 +1,213 @@
+
 <!doctype html>
-<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14532d"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css"><title>সুফিয়া কমপ্লেক্স</title></head>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14532d">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./style.css">
+<title>সুফিয়া কমপ্লেক্স</title>
+</head>
 <body>
-<header><div><h1>সুফিয়া কমপ্লেক্স</h1><small>ধুনট, বগুড়া। ০১৩০৯-৪৯৩০৬৯</small><small>বাড়ি ভাড়া ব্যবস্থাপনা</small></div><button id="logoutBtn" class="light">লগআউট</button></header>
-<div id="login" class="login card"><h2>অ্যাডমিন লগইন</h2><label>মোবাইল নম্বর<input id="loginPhone"></label><label>পাসওয়ার্ড<input id="loginPass" type="password"></label><button id="loginBtn">লগইন করুন</button></div>
-<main id="app" hidden><nav>
-<button data-tab="dashboard" class="active">ড্যাশবোর্ড</button><button data-tab="tenants">ভাড়াটিয়া তথ্য</button><button data-tab="collection">ভাড়া আদায়</button><button data-tab="receipts">রসিদ</button><button data-tab="statements">হিসাব বিবরণী</button><button data-tab="extra">বিবিধ বিল</button><button data-tab="certificate">প্রত্যয়ন</button><button data-tab="settings">সেটিংস</button>
+
+<header>
+  <div>
+    <h1>সুফিয়া কমপ্লেক্স</h1>
+    <small>ধুনট, বগুড়া। ০১৩০৯-৪৯৩০৬৯</small>
+    <small>বাড়ি ভাড়া ব্যবস্থাপনা</small>
+  </div>
+  <button id="logoutBtn" class="light" hidden>লগআউট</button>
+</header>
+
+<div id="login" class="login card">
+  <h2>অ্যাডমিন লগইন</h2>
+  <label>মোবাইল নম্বর<input id="loginPhone"></label>
+  <label>পাসওয়ার্ড<input id="loginPass" type="password"></label>
+  <button id="loginBtn">লগইন করুন</button>
+</div>
+
+<main id="app" hidden>
+
+<nav>
+  <button data-tab="dashboard" class="active">ড্যাশবোর্ড</button>
+  <button data-tab="tenants">ভাড়াটিয়া তথ্য</button>
+  <button data-tab="newTenant">নতুন ভাড়াটিয়া</button>
+  <button data-tab="collection">ভাড়া আদায়</button>
+  <button data-tab="receipts">রসিদ</button>
+  <button data-tab="statements">হিসাব বিবরণী</button>
+  <button data-tab="monthlyReport">মাসিক ভাড়া আদায় রিপোর্ট</button>
+  <button data-tab="extra">বিবিধ বিল</button>
+  <button data-tab="certificate">প্রত্যয়ন</button>
+  <button data-tab="correctionRequests">ভাড়াটিয়া সংশোধনের আবেদন</button>
+  <button data-tab="settings">সেটিংস</button>
 </nav>
-<section id="dashboard" class="page"><h2>ড্যাশবোর্ড</h2><div class="stats"><div class="stat"><b id="sTenants">০</b><span>মোট ভাড়াটিয়া</span></div><div class="stat"><b id="sDue">৳০</b><span>মোট বকেয়া</span></div><div class="stat"><b id="sPaid">৳০</b><span>মোট আদায়</span></div></div></section>
-<section id="tenants" class="page" hidden><h2>ভাড়াটিয়া তথ্য</h2><input id="tenantSearch" placeholder="হিসাব নম্বর বা মোবাইল নম্বর দিয়ে খুঁজুন"><button id="printTenantList" class="secondary">ভাড়াটিয়া তালিকা প্রিন্ট</button><div class="card"><h3 id="tenantFormTitle">নতুন ভাড়াটিয়া যোগ</h3><form id="tenantForm" class="formgrid"><input type="hidden" id="tenantId"><label>হিসাব নম্বর <input id="accountNo"></label><label>ভাড়াটিয়ার নাম *<input id="name" required></label><label>মোবাইল<input id="phone"></label><label>ঠিকানা<input id="address"></label><label>জাতীয় পরিচয়পত্র<input id="nid"></label><label>বাসা/রুম নম্বর *<input id="unit" required></label><label>মাসিক ভাড়া *<input id="rent" type="number" min="0" required></label><label>জমা/অগ্রিম টাকা<input id="deposit" type="number" min="0"></label><div class="actions"><button type="submit">সংরক্ষণ</button><button type="button" class="secondary" id="clearTenant">নতুন ফর্ম</button></div></form></div><div id="tenantList"></div></section>
-<section id="collection" class="page" hidden><h2>ভাড়া আদায়</h2>
-<div class="card"><h3>ম্যানুয়াল ভাড়া আদায়</h3><form id="manualPaymentForm" class="formgrid">
-<label>ভাড়াটিয়া<select id="manualTenant" required></select></label>
-<label>ভাড়ার মাস<input id="manualMonth" type="month" required></label>
-<label>আদায়ের পরিমাণ<input id="manualAmount" type="number" min="1" step="0.01" required></label>
-<label>আদায়ের তারিখ<input id="manualDate" type="date" required></label>
-<label>রসিদ নম্বর (ফাঁকা রাখলে অটো)<input id="manualReceiptNo" type="text" placeholder="যেমন: A 001"></label>
-<div class="actions"><button type="submit">ভাড়া আদায় সংরক্ষণ</button></div>
-</form><p class="muted">নির্বাচিত মাসের ভাড়া বিলের বকেয়া থেকে টাকা সমন্বয় হবে। আংশিক আদায়ও করা যাবে।</p></div>
-<div id="billList"></div></section>
-<section id="receipts" class="page" hidden><h2>রসিদ আর্কাইভ</h2><input id="receiptSearch" placeholder="রসিদ নম্বর দিয়ে খুঁজুন"><div id="receiptList"></div></section>
-<section id="statements" class="page" hidden><h2>ভাড়াটিয়ার হিসাব বিবরণী</h2><label>ভাড়াটিয়া নির্বাচন<select id="statementTenant"></select></label><div id="statementView"></div></section>
-<section id="extra" class="page" hidden><h2>বিবিধ বিল</h2><div class="card"><h3>বিবিধ বিল তৈরি</h3><form id="miscForm" class="formgrid"><label>ভাড়াটিয়া<select id="miscTenant" required></select></label><label>বিলের বিবরণ<input id="miscTitle" placeholder="যেমন: মেরামত খরচ" required></label><label>মাস<input id="miscMonth" type="month" required></label><label>টাকার পরিমাণ<input id="miscAmount" type="number" min="1" required></label><button type="submit">বিল যোগ করুন</button></form></div><div class="card"><h3>ভাড়া কমানো</h3><form id="waiverForm" class="formgrid"><label>ভাড়াটিয়া<select id="waiverTenant" required></select></label><label>যে মাসে ছাড়<select id="waiverMonth" required></select></label><label>ছাড়ের পরিমাণ<input id="waiverAmount" type="number" min="1" required></label><label>কারণ<input id="waiverReason" placeholder="ঐচ্ছিক"></label><button type="submit">ছাড় সংরক্ষণ</button></form></div><div id="extraList"></div></section>
-<section id="certificate" class="page" hidden><h2>প্রত্যয়নপত্র</h2><div class="card"><label>ভাড়াটিয়া নির্বাচন<select id="certTenant"></select></label><label>প্রত্যয়নের বিষয়<input id="certPurpose" value="বাসা ভাড়াটিয়া হিসেবে বসবাসের প্রত্যয়ন"></label><button id="printCert">প্রত্যয়নপত্র প্রিন্ট</button></div></section>
-<section id="settings" class="page" hidden><h2>সেটিংস</h2><div class="card"><h3>ডাটা ব্যাকআপ</h3><button id="backupBtn">ব্যাকআপ ডাউনলোড</button><label>ব্যাকআপ ফিরিয়ে আনুন<input id="restoreFile" type="file" accept=".json,application/json"></label><p class="muted">আপডেটের আগে ব্যাকআপ ডাউনলোড করুন।</p></div><div class="card"><h3>লগইন পরিবর্তন</h3><label>নতুন মোবাইল<input id="newPhone"></label><label>নতুন পাসওয়ার্ড<input id="newPass" type="password"></label><button id="saveLogin">সংরক্ষণ</button></div></section></main>
-<div id="modal" class="modal" hidden><div class="modalbox"><button id="closeModal" class="close">বন্ধ</button><div id="modalBody"></div></div></div><script src="./app.js?v=13"></script> <button onclick="window.syncTenantPortal && window.syncTenantPortal()"
-style="position:fixed;bottom:15px;right:15px;background:#166534;color:white;padding:12px;border:0;border-radius:8px;z-index:9999">
-ভাড়াটিয়া পোর্টালে তথ্য পাঠান
-</button></body></html>
+
+<section id="dashboard" class="page">
+  <h2>ড্যাশবোর্ড</h2>
+  <div class="stats">
+    <div class="stat"><b id="sTenants">০</b><span>মোট ভাড়াটিয়া</span></div>
+    <div class="stat"><b id="sDue">৳০</b><span>মোট বকেয়া</span></div>
+    <div class="stat"><b id="sPaid">৳০</b><span>মোট আদায়</span></div>
+  </div>
+</section>
+
+<section id="tenants" class="page" hidden>
+  <h2>ভাড়াটিয়া তথ্য</h2>
+  <input id="tenantSearch" placeholder="হিসাব নম্বর, নাম বা মোবাইল দিয়ে খুঁজুন">
+  <button id="printTenantList" class="secondary">ভাড়াটিয়া তালিকা প্রিন্ট</button>
+  <div id="tenantList"></div>
+</section>
+
+<section id="newTenant" class="page" hidden>
+  <h2>নতুন ভাড়াটিয়া যোগ</h2>
+  <div class="card">
+    <h3 id="tenantFormTitle">নতুন ভাড়াটিয়া যোগ</h3>
+    <form id="tenantForm" class="formgrid">
+      <input type="hidden" id="tenantId">
+      <label>হিসাব নম্বর<input id="accountNo"></label>
+      <label>ভাড়াটিয়ার নাম *<input id="name" required></label>
+      <label>মোবাইল<input id="phone"></label>
+      <label>ঠিকানা<input id="address"></label>
+      <label>জাতীয় পরিচয়পত্র<input id="nid"></label>
+      <label>বাসা/রুম নম্বর *<input id="unit" required></label>
+      <label>মাসিক ভাড়া *<input id="rent" type="number" min="0" required></label>
+      <label>জমা/অগ্রিম টাকা<input id="deposit" type="number" min="0"></label>
+      <div class="actions">
+        <button type="submit">সংরক্ষণ</button>
+        <button type="button" class="secondary" id="clearTenant">নতুন ফর্ম</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section id="collection" class="page" hidden>
+  <h2>ভাড়া আদায়</h2>
+  <div class="card">
+    <h3>ম্যানুয়াল ভাড়া আদায়</h3>
+    <form id="manualPaymentForm" class="formgrid">
+      <label>ভাড়াটিয়া<select id="manualTenant" required></select></label>
+      <label>ভাড়ার মাস<input id="manualMonth" type="month" required></label>
+      <label>আদায়ের পরিমাণ<input id="manualAmount" type="number" min="1" step="0.01" required></label>
+      <label>আদায়ের তারিখ<input id="manualDate" type="date" required></label>
+      <label>রসিদ নম্বর (ফাঁকা রাখলে অটো)<input id="manualReceiptNo" type="text" placeholder="যেমন: A 001"></label>
+      <div class="actions">
+        <button type="submit">ভাড়া আদায় সংরক্ষণ</button>
+      </div>
+    </form>
+    <p class="muted">নির্বাচিত মাসের ভাড়া বিলের বকেয়া থেকে টাকা সমন্বয় হবে। আংশিক আদায়ও করা যাবে।</p>
+  </div>
+  <div id="billList"></div>
+</section>
+
+<section id="receipts" class="page" hidden>
+  <h2>রসিদ আর্কাইভ</h2>
+  <input id="receiptSearch" placeholder="রসিদ নম্বর দিয়ে খুঁজুন">
+  <div id="receiptList"></div>
+</section>
+
+<section id="statements" class="page" hidden>
+  <h2>ভাড়াটিয়ার হিসাব বিবরণী</h2>
+  <label>ভাড়াটিয়া নির্বাচন<select id="statementTenant"></select></label>
+  <div id="statementView"></div>
+</section>
+
+<section id="monthlyReport" class="page" hidden>
+  <h2>মাসিক ভাড়া আদায় রিপোর্ট</h2>
+  <div class="card">
+    <label>মাস নির্বাচন
+      <input id="reportMonth" type="month">
+    </label>
+    <button type="button" id="showMonthlyReport">রিপোর্ট দেখুন</button>
+    <button type="button" class="secondary" id="printMonthlyReport">প্রিন্ট / PDF</button>
+  </div>
+  <div id="monthlyReportView"></div>
+</section>
+
+<section id="extra" class="page" hidden>
+  <h2>বিবিধ বিল</h2>
+  <div class="card">
+    <h3>বিবিধ বিল তৈরি</h3>
+    <form id="miscForm" class="formgrid">
+      <label>ভাড়াটিয়া<select id="miscTenant" required></select></label>
+      <label>বিলের বিবরণ<input id="miscTitle" placeholder="যেমন: মেরামত খরচ" required></label>
+      <label>মাস<input id="miscMonth" type="month" required></label>
+      <label>টাকার পরিমাণ<input id="miscAmount" type="number" min="1" required></label>
+      <button type="submit">বিল যোগ করুন</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3>ভাড়া কমানো</h3>
+    <form id="waiverForm" class="formgrid">
+      <label>ভাড়াটিয়া<select id="waiverTenant" required></select></label>
+      <label>যে মাসে ছাড়<select id="waiverMonth" required></select></label>
+      <label>ছাড়ের পরিমাণ<input id="waiverAmount" type="number" min="1" required></label>
+      <label>কারণ<input id="waiverReason" placeholder="ঐচ্ছিক"></label>
+      <button type="submit">ছাড় সংরক্ষণ</button>
+    </form>
+  </div>
+  <div id="extraList"></div>
+</section>
+
+<section id="certificate" class="page" hidden>
+  <h2>প্রত্যয়নপত্র</h2>
+  <div class="card">
+    <label>ভাড়াটিয়া নির্বাচন<select id="certTenant"></select></label>
+    <label>প্রত্যয়নের বিষয়<input id="certPurpose" value="বাসা ভাড়াটিয়া হিসেবে বসবাসের প্রত্যয়ন"></label>
+    <button id="printCert">প্রত্যয়নপত্র প্রিন্ট</button>
+  </div>
+</section>
+
+<section id="correctionRequests" class="page" hidden>
+  <h2>ভাড়াটিয়া সংশোধনের আবেদন</h2>
+  <div class="card">
+    <nav id="correctionSubNav">
+      <button type="button" data-correction-tab="new" class="active">নতুন আবেদন</button>
+      <button type="button" data-correction-tab="resolved">নিষ্পত্তিকৃত আবেদন</button>
+    </nav>
+    <div id="newCorrectionRequests">
+      <button type="button" id="refreshCorrectionRequests">আবেদন রিফ্রেশ করুন</button>
+      <div id="correctionRequestList">আবেদন দেখতে রিফ্রেশ করুন</div>
+    </div>
+    <div id="resolvedCorrectionRequests" hidden>
+      <div id="resolvedCorrectionList"></div>
+    </div>
+  </div>
+</section>
+
+<section id="settings" class="page" hidden>
+  <h2>সেটিংস</h2>
+  <div class="card">
+    <h3>ডাটা ব্যাকআপ</h3>
+    <button id="backupBtn">ব্যাকআপ ডাউনলোড</button>
+    <label>ব্যাকআপ ফিরিয়ে আনুন
+      <input id="restoreFile" type="file" accept=".json,application/json">
+    </label>
+    <p class="muted">আপডেটের আগে ব্যাকআপ ডাউনলোড করুন।</p>
+  </div>
+  <div class="card">
+    <h3>লগইন পরিবর্তন</h3>
+    <label>নতুন মোবাইল<input id="newPhone"></label>
+    <label>নতুন পাসওয়ার্ড<input id="newPass" type="password"></label>
+    <button id="saveLogin">সংরক্ষণ</button>
+  </div>
+</section>
+
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modalbox">
+    <button id="closeModal" class="close">বন্ধ</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<button id="tenantPortalSyncBtn" hidden
+  onclick="window.syncTenantPortal && window.syncTenantPortal()"
+  style="position:fixed;bottom:15px;right:15px;background:#166534;color:white;padding:12px;border:0;border-radius:8px;z-index:9999">
+  ভাড়াটিয়া পোর্টালে তথ্য পাঠান
+</button>
+
+<script src="./app.js?v=14"></script>
+</body>
+</html>
