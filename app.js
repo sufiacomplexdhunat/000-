@@ -1114,7 +1114,6 @@ if($('#loginBtn')){
 
 if($('#logoutBtn')){
  $('#logoutBtn').onclick=()=>{
-  if(!confirm('আপনি কি লগআউট করতে চান?'))return;
   sessionStorage.removeItem('rentLogged');
   location.reload();
  };
