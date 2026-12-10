@@ -914,13 +914,14 @@ function refreshMonths(){
 }
 
 /* মাসিক ভাড়া আদায় রিপোর্ট */
+
 function renderMonthlyReport(){
  if(!$('#monthlyReportView'))return;
 
  let selected=$('#reportMonth')?.value||monthNow();
 
  let payments=db.payments.filter(p=>{
-  return String(p.date||'').slice(0,7)===selected&&p.type==='ভাড়া';
+  return String(p.month||'').slice(0,7)===selected&&p.type==='ভাড়া';
  }).sort((a,b)=>{
   return String(a.date||'').localeCompare(String(b.date||''));
  });
@@ -971,6 +972,7 @@ function renderMonthlyReport(){
   </div>
  `;
 }
+
 
 function printMonthlyReport(){
  if(!$('#monthlyReportView'))return;
