@@ -1127,16 +1127,17 @@ if($('#tenantPortalSyncBtn')){
 
 /* লগইন হওয়ার পর বাটন দেখানো */
 function start(){
- $('#login').hidden=true;
- $('#app').hidden=false;
+  $('#login').hidden=true;
+  $('#app').hidden=false;
 
- if($('#logoutBtn'))$('#logoutBtn').hidden=false;
- if($('#tenantPortalSyncBtn'))$('#tenantPortalSyncBtn').hidden=false;
+  $('#logoutBtn').hidden=false;
 
- ensureBills();
- refreshMonths();
- render();
- renderMonthlyReport();
+  const syncBtn=$('#tenantPortalSyncBtn');
+  if(syncBtn) syncBtn.hidden=false;
+
+  ensureBills();
+  refreshMonths();
+  render();
 }
 
 function hideLoggedInButtons(){
