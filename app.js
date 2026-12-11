@@ -2359,16 +2359,24 @@ window.syncTenantPortal=syncTenantPortal;
       return alert('এই স্মারক নম্বর দিয়ে আগে একটি প্রত্যয়ন তৈরি করা হয়েছে।');
     }
 
-    const record = {
-      id: Date.now(),
-      memo: memo,
-      date: date,
-      tenantId: t.id,
-      tenantName: t.name || '',
-      accountNo: bnAccount(t),
-      roomNo: room(t) || '',
-      status: 'বৈধ'
-    };
+    const due = Math.max(0, Number(totals(t.id).due) || 0);
+
+const dueText = due <= 0
+  ? 'প্রতিষ্ঠানের সংরক্ষিত হিসাব অনুযায়ী তাঁর ভাড়া পরিশোধিত রয়েছে এবং কোনো বকেয়া নেই।'
+  : 'প্রতিষ্ঠানের হিসাব অনুযায়ী তাঁর ' +
+    digitsBn(due.toFixed(2)) + ' টাকা ভাড়া বকেয়া রয়েছে।';
+
+const record = {
+  id: Date.now(),
+  memo: memo,
+  date: date,
+  tenantId: t.id,
+  tenantName: t.name || '',
+  accountNo: bnAccount(t),
+  roomNo: room(t) || '',
+  dueText: dueText,
+  status: 'বৈধ'
+};
 
     db.certificates.push(record);
     db.certificateLastMemo = memo;
