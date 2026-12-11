@@ -2352,6 +2352,7 @@ window.syncTenantPortal=syncTenantPortal;
     printCertificate(record);
   });
 
+  
   // ===== প্রত্যয়নপত্র প্রিন্ট =====
 
   function printCertificate(rec){
@@ -2375,69 +2376,82 @@ window.syncTenantPortal=syncTenantPortal;
         color:#000;
         position:relative;
         min-height:267mm;
-        padding:5mm;
-        padding-bottom:42mm;
+        padding:12mm 5mm 42mm;
         box-sizing:border-box;
       ">
 
-        <div style="text-align:center;line-height:1.9">
-          <div style="font-size:25;font-weight:bold">
-           
-            
+        <!-- প্রতিষ্ঠানের নাম ও ঠিকানা -->
+        <div style="
+          text-align:center;
+          line-height:1.8;
+          padding-top:8mm;
+        ">
+          <div style="
+            font-size:30px;
+            font-weight:bold;
+            margin-bottom:3px;
+          ">
             সুফিয়া কমপ্লেক্স
           </div>
-          <div style="font-size:14px">
-            ধুনট, বগুড়া। মোবা: ০১৩০৯-৪৯৩০৬৯
+
+          <div style="font-size:15px">
+            ধুনট, বগুড়া। মোবাইল: ০১৩০৯-৪৯৩০৬৯
           </div>
         </div>
 
+        <!-- পুরো পৃষ্ঠার প্রস্থজুড়ে দাগ -->
+        <div style="
+          width:100%;
+          border-top:1.5px solid #000;
+          margin-top:10px;
+        "></div>
+
+        <!-- স্মারক নম্বর ও তারিখ -->
         <div style="
           display:flex;
           justify-content:space-between;
           gap:12px;
-          margin-top:24px;
-          font-size:14px;
+          margin-top:18px;
+          font-size:15px;
         ">
-
-        
           <div>স্মারক নম্বর: ${clean(memoText)}</div>
           <div>তারিখ: ${clean(d)}</div>
         </div>
 
+        <!-- শিরোনাম -->
         <h2 style="
           text-align:center;
-          margin-top:35px;
-          margin-bottom:28px;
-          font-size:22px;
+          margin-top:30px;
+          margin-bottom:25px;
+          font-size:23px;
           text-decoration:underline;
         ">
-
-
-        
           প্রত্যয়নপত্র
         </h2>
 
+        <!-- মূল বক্তব্য -->
         <div style="
           font-size:17px;
           line-height:2.1;
           text-align:justify;
         ">
-          <p style="text-indent:35px">
+          <p style="text-indent:35px;margin:0">
             এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, জনাব
             <b>${clean(rec.tenantName || '')}</b>,
             পিতা: <b>${clean(rec.fatherName || '—')}</b>,
             হিসাব নম্বর: <b>${clean(accountText || '—')}</b>,
             সুফিয়া কমপ্লেক্সের একজন নিয়মিত ভাড়াটিয়া।
             তিনি <b>${clean(rec.roomNo || '—')}</b> নম্বর বাসা/দোকানে
-           ভাড়াটিয়া হিসেবে বসবাস/ব্যবসা পরিচালনা করছেন।</p><p style="text-indent:35px"> ${clean(rec.dueText || '')}
+            ভাড়াটিয়া হিসেবে বসবাস/ব্যবসা পরিচালনা করছেন।
+            ${clean(rec.dueText || '')}
           </p>
 
-          <p style="text-indent:35px">
+          <p style="text-indent:35px;margin-top:12px">
             আমি তাঁর সার্বিক মঙ্গল ও উন্নতি কামনা করছি।
           </p>
         </div>
 
-        <!-- নিচে বাম পাশে QR এবং ডান পাশে কর্তৃপক্ষের স্বাক্ষর -->
+        <!-- নিচে বাম পাশে QR কোড -->
         <div style="
           position:absolute;
           left:5mm;
@@ -2446,12 +2460,19 @@ window.syncTenantPortal=syncTenantPortal;
           text-align:center;
         ">
           <img src="${qrUrl}" alt="QR Code"
-            style="display:block;width:28mm;height:28mm;object-fit:contain;margin:0 auto">
+            style="
+              display:block;
+              width:28mm;
+              height:28mm;
+              object-fit:contain;
+              margin:0 auto;
+            ">
           <div style="font-size:10px;margin-top:3px;line-height:1.4">
             QR কোড স্ক্যান করে তথ্য দেখুন
           </div>
         </div>
 
+        <!-- নিচে ডান পাশে কর্তৃপক্ষ -->
         <div style="
           position:absolute;
           right:5mm;
@@ -2463,7 +2484,9 @@ window.syncTenantPortal=syncTenantPortal;
             border-top:1px solid #000;
             padding-top:6px;
             font-size:15px;
-          ">কর্তৃপক্ষ</div>
+          ">
+            কর্তৃপক্ষ
+          </div>
         </div>
 
       </div>
@@ -2474,11 +2497,17 @@ window.syncTenantPortal=syncTenantPortal;
         @page{size:A4;margin:12mm}
         html,body{margin:0;padding:0;color:#000!important}
         *{color:#000!important;box-shadow:none!important}
-        @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+        @media print{
+          body{
+            -webkit-print-color-adjust:exact;
+            print-color-adjust:exact;
+          }
+        }
       </style>
       ${html}
     `);
   }
+
 
   // ===== প্রদানকৃত প্রত্যয়ন: বিস্তারিত ও পুনরায় প্রিন্ট =====
 
