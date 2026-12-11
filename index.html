@@ -32,7 +32,7 @@
 <nav>
   <button data-tab="dashboard" class="active">ড্যাশবোর্ড</button>
   <button data-tab="tenants">ভাড়াটিয়া তথ্য</button>
-  <button data-tab="newTenant">নতুন ভাড়াটিয়া</button>
+  <button data-tab="tenantRegisters">ভাড়াটিয়া রেজিস্টার</button>
   <button data-tab="collection">ভাড়া আদায়</button>
   <button data-tab="receipts">রসিদ</button>
   <button data-tab="statements">হিসাব বিবরণী</button>
@@ -59,20 +59,94 @@
   <div id="tenantList"></div>
 </section>
 
+<section id="tenantRegisters" class="page" hidden>
+  <h2>ভাড়াটিয়া রেজিস্টার</h2>
+
+  <div class="card">
+    <div class="row">
+      <h3>দোকান ভাড়া রেজিস্টার</h3>
+      <button type="button" onclick="openRegisterForm('shop')">
+        + নতুন ভাড়াটিয়া যোগ
+      </button>
+    </div>
+    <p class="muted">হিসাব নম্বর ০১ থেকে ৫০</p>
+    <div id="shopRegisterList"></div>
+    <button type="button" class="secondary" onclick="printRegister('shop')">
+      দোকান রেজিস্টার প্রিন্ট
+    </button>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <h3>বাসা ভাড়া রেজিস্টার</h3>
+      <button type="button" onclick="openRegisterForm('house')">
+        + নতুন ভাড়াটিয়া যোগ
+      </button>
+    </div>
+    <p class="muted">হিসাব নম্বর ৫১ থেকে ১০০</p>
+    <div id="houseRegisterList"></div>
+    <button type="button" class="secondary" onclick="printRegister('house')">
+      বাসা রেজিস্টার প্রিন্ট
+    </button>
+  </div>
+</section>
+
 <section id="newTenant" class="page" hidden>
   <h2>নতুন ভাড়াটিয়া যোগ</h2>
   <div class="card">
     <h3 id="tenantFormTitle">নতুন ভাড়াটিয়া যোগ</h3>
     <form id="tenantForm" class="formgrid">
       <input type="hidden" id="tenantId">
-      <label>হিসাব নম্বর<input id="accountNo"></label>
-      <label>ভাড়াটিয়ার নাম *<input id="name" required></label>
-      <label>মোবাইল<input id="phone"></label>
-      <label>ঠিকানা<input id="address"></label>
-      <label>জাতীয় পরিচয়পত্র<input id="nid"></label>
-      <label>বাসা/রুম নম্বর *<input id="unit" required></label>
-      <label>মাসিক ভাড়া *<input id="rent" type="number" min="0" required></label>
-      <label>জমা/অগ্রিম টাকা<input id="deposit" type="number" min="0"></label>
+      <input type="hidden" id="registerType">
+
+      <label>হিসাব নম্বর
+        <input id="accountNo">
+      </label>
+
+      <label>ভাড়াটিয়ার নাম *
+        <input id="name" required>
+      </label>
+
+      <label>পিতার নাম
+        <input id="fatherName">
+      </label>
+
+      <label>সাং
+        <input id="village">
+      </label>
+
+      <label>মোবাইল
+        <input id="phone">
+      </label>
+
+      <label>ঠিকানা
+        <input id="address">
+      </label>
+
+      <label>জাতীয় পরিচয়পত্র
+        <input id="nid">
+      </label>
+
+      <label>মিটার নম্বর
+        <input id="meterNo">
+      </label>
+
+      <label id="unitLabel">বাসা/রুম নম্বর *
+        <input id="unit" required>
+      </label>
+
+      <label>মাসিক ভাড়া *
+        <input id="rent" type="number" min="0" required>
+      </label>
+
+      <label>জামানত
+        <input id="deposit" type="number" min="0">
+      </label>
+
+      <label id="termLabel" hidden>মেয়াদ
+        <input id="term">
+      </label>
+
       <div class="actions">
         <button type="submit">সংরক্ষণ</button>
         <button type="button" class="secondary" id="clearTenant">নতুন ফর্ম</button>
@@ -115,9 +189,7 @@
 <section id="monthlyReport" class="page" hidden>
   <h2>মাসিক ভাড়া আদায় রিপোর্ট</h2>
   <div class="card">
-    <label>মাস নির্বাচন
-      <input id="reportMonth" type="month">
-    </label>
+    <label>মাস নির্বাচন<input id="reportMonth" type="month"></label>
     <button type="button" id="showMonthlyReport">রিপোর্ট দেখুন</button>
     <button type="button" class="secondary" id="printMonthlyReport">প্রিন্ট / PDF</button>
   </div>
@@ -136,6 +208,7 @@
       <button type="submit">বিল যোগ করুন</button>
     </form>
   </div>
+
   <div class="card">
     <h3>ভাড়া কমানো</h3>
     <form id="waiverForm" class="formgrid">
@@ -203,11 +276,10 @@
 </div>
 
 <button id="tenantPortalSyncBtn" hidden
-  onclick="window.syncTenantPortal && window.syncTenantPortal()"
   style="position:fixed;bottom:15px;right:15px;background:#166534;color:white;padding:12px;border:0;border-radius:8px;z-index:9999">
   ভাড়াটিয়া পোর্টালে তথ্য পাঠান
 </button>
 
-<script src="./app.js?v=15"></script>
+<script src="./app.js?v=16"></script>
 </body>
 </html>
