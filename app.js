@@ -2107,3 +2107,219 @@ window.syncTenantPortal=syncTenantPortal;
 
  switchCorrectionTab('new');
 })();
+
+/* ===== সুফিয়া কমপ্লেক্স: প্রত্যয়নপত্র সার্চ ও QR কোড ===== */
+(function(){
+  const select = document.querySelector('#certTenant');
+  if(!select) return;
+
+  let selectedTenantId = '';
+
+  function bnDigits(value){
+    return String(value ?? '').replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[Number(n)]);
+  }
+
+  function setupCertificate(){
+    if(document.querySelector('#certSearchInput')) return;
+
+    select.style.display = 'none';
+    select.value = '';
+
+    const purpose = document.querySelector('#certPurpose');
+    if(purpose){
+      const parent = purpose.closest('.form-group') || purpose.parentElement;
+      if(parent) parent.style.display = 'none';
+    }
+
+    select.insertAdjacentHTML('afterend', `
+      <div id="certificateSearchBox" style="margin:12px 0;color:#000">
+        <label style="display:block;font-weight:bold;margin-bottom:6px">
+          হিসাব নম্বর দিয়ে ভাড়াটিয়া নির্বাচন করুন
+        </label>
+        <input id="certSearchInput" type="text" inputmode="numeric"
+          placeholder="হিসাব নম্বর লিখুন"
+          style="width:100%;padding:12px;border:1px solid #999;border-radius:6px;box-sizing:border-box;color:#000">
+        <div id="certSearchResults"
+          style="border:1px solid #ddd;border-radius:6px;margin-top:5px;max-height:180px;overflow:auto"></div>
+
+        <div id="certSelectedTenant"
+          style="display:none;padding:10px;margin-top:10px;background:#f3f3f3;border:1px solid #ccc;border-radius:6px;color:#000">
+        </div>
+
+        <div id="certMemoArea" style="display:none;margin-top:12px">
+          <label style="display:block;font-weight:bold;margin-bottom:5px">স্মারক নম্বর</label>
+          <input id="certMemo" type="text" placeholder="স্মারক নম্বর লিখুন"
+            style="width:100%;padding:11px;border:1px solid #999;border-radius:6px;box-sizing:border-box;color:#000">
+
+          <div id="certLastMemo" style="font-size:13px;margin:6px 0 12px;color:#333"></div>
+
+          <label style="display:block;font-weight:bold;margin-bottom:5px">প্রত্যয়ন প্রদানের তারিখ</label>
+          <input id="certDate" type="date"
+            style="width:100%;padding:11px;border:1px solid #999;border-radius:6px;box-sizing:border-box;color:#000">
+        </div>
+      </div>
+    `);
+
+    renderLastMemo();
+
+    document.querySelector('#certSearchInput').addEventListener('input', function(){
+      const q = bnToEn(this.value.trim());
+      const results = document.querySelector('#certSearchResults');
+
+      if(!q){
+        results.innerHTML = '';
+        return;
+      }
+
+      const matches = (db.tenants || [])
+        .filter(t => !t.archived && String(accountNumber(t)).includes(q))
+        .sort((a,b) => accountNumber(a) - accountNumber(b));
+
+      if(!matches.length){
+        results.innerHTML = '<div style="padding:10px;color:#555">কোনো ভাড়াটিয়া পাওয়া যায়নি</div>';
+        return;
+      }
+
+      results.innerHTML = matches.map(t => `
+        <div data-cert-tenant="${esc(t.id)}"
+          style="padding:10px;border-bottom:1px solid #eee;cursor:pointer;color:#000">
+          <b>হিসাব নম্বর: ${esc(bnAccount(t))}</b><br>
+          ${esc(t.name)}
+        </div>
+      `).join('');
+    });
+
+    document.querySelector('#certSearchResults').addEventListener('click', function(e){
+      const item = e.target.closest('[data-cert-tenant]');
+      if(!item) return;
+
+      const id = item.dataset.certTenant;
+      const t = findTenant(id);
+      if(!t) return;
+
+      const changed = selectedTenantId !== id;
+      selectedTenantId = id;
+      select.value = id;
+
+      document.querySelector('#certSelectedTenant').style.display = 'block';
+      document.querySelector('#certSelectedTenant').innerHTML =
+        '<b>নির্বাচিত ভাড়াটিয়া</b><br>' +
+        'নাম: ' + esc(t.name) + '<br>' +
+        'হিসাব নম্বর: ' + esc(bnAccount(t)) + '<br>' +
+        'বাসা/রুম: ' + esc(room(t));
+
+      document.querySelector('#certMemoArea').style.display = 'block';
+      document.querySelector('#certSearchResults').innerHTML = '';
+      document.querySelector('#certSearchInput').value =
+        String(accountNumber(t));
+
+      if(changed){
+        document.querySelector('#certMemo').value = '';
+        document.querySelector('#certDate').value = localToday();
+      }
+    });
+  }
+
+  function renderLastMemo(){
+    const el = document.querySelector('#certLastMemo');
+    if(!el) return;
+
+    el.textContent = db.certificateLastMemo
+      ? 'সর্বশেষ ব্যবহৃত স্মারক নম্বর: ' + db.certificateLastMemo
+      : 'এখনো কোনো স্মারক নম্বর ব্যবহার হয়নি';
+  }
+
+  const oldFillTenantSelects = fillTenantSelects;
+  fillTenantSelects = function(){
+    oldFillTenantSelects();
+    setupCertificate();
+  };
+
+  setupCertificate();
+
+  if(document.querySelector('#printCert')){
+    document.querySelector('#printCert').onclick = function(){
+      const t = findTenant(select.value);
+      if(!t) return alert('আগে হিসাব নম্বর দিয়ে ভাড়াটিয়া নির্বাচন করুন');
+
+      const memo = document.querySelector('#certMemo').value.trim();
+      const dateValue = document.querySelector('#certDate').value;
+
+      if(!memo) return alert('স্মারক নম্বর লিখুন');
+      if(!dateValue) return alert('তারিখ নির্বাচন করুন');
+
+      const parts = dateValue.split('-');
+      const dateBn = bnDigits(parts[2] + '/' + parts[1] + '/' + parts[0]);
+      const acc = bnAccount(t);
+      const due = Math.max(0, Number(totals(t.id).due) || 0);
+
+      const dueText = due <= 0
+        ? 'প্রতিষ্ঠানের সংরক্ষিত হিসাব অনুযায়ী নির্ধারিত সময় পর্যন্ত তাঁর ভাড়া পরিশোধিত রয়েছে এবং কোনো বকেয়া নেই।'
+        : 'প্রতিষ্ঠানের হিসাব অনুযায়ী তাঁর ' + bnDigits(due.toFixed(2)) + ' টাকা ভাড়া বকেয়া রয়েছে।';
+
+      const qrText =
+        'স্মারক নম্বর: ' + memo + '\n' +
+        'প্রত্যয়ন প্রদানের তারিখ: ' + dateBn + '\n' +
+        'ভাড়াটিয়ার নাম: ' + t.name + '\n' +
+        'হিসাব নম্বর: ' + acc;
+
+      const qrUrl =
+        'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=2&data=' +
+        encodeURIComponent(qrText);
+
+      const html = `
+        <div style="font-family:Arial,'Noto Sans Bengali',sans-serif;color:#000;position:relative;min-height:245mm;padding:5mm;box-sizing:border-box">
+          <div style="text-align:center;line-height:1.5">
+            <div style="font-size:23px;font-weight:bold">সুফিয়া কমপ্লেক্স</div>
+            <div style="font-size:14px">ধুনট, বগুড়া। মোবা: ০১৩০৯-৪৯৩০৬৯</div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;margin-top:24px;font-size:14px">
+            <div>স্মারক নম্বর: ${esc(memo)}</div>
+            <div>তারিখ: ${dateBn}</div>
+          </div>
+
+          <h2 style="text-align:center;margin-top:35px;margin-bottom:28px;font-size:22px">
+            প্রত্যয়নপত্র
+          </h2>
+
+          <div style="font-size:17px;line-height:2.1;text-align:justify">
+            এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>${esc(t.name)}</b>,
+            হিসাব নম্বর <b>${esc(acc)}</b>, বাসা/রুম নম্বর
+            <b>${esc(room(t))}</b>-এ সুফিয়া কমপ্লেক্সের একজন নিবন্ধিত ভাড়াটিয়া।
+
+            ${dueText}
+
+            তাঁর আবেদনের পরিপ্রেক্ষিতে প্রয়োজনীয় কাজে ব্যবহারের জন্য
+            এই প্রত্যয়নপত্র প্রদান করা হলো।
+          </div>
+
+          <div style="margin-top:25px;text-align:center">
+            <img src="${qrUrl}" alt="QR Code"
+              style="width:28mm;height:28mm;object-fit:contain">
+            <div style="font-size:11px;margin-top:3px">তথ্য যাচাইয়ের জন্য QR কোড স্ক্যান করুন</div>
+          </div>
+
+          <div style="position:absolute;right:8mm;bottom:12mm;text-align:center;width:55mm">
+            <div style="border-top:1px solid #000;padding-top:6px;font-size:15px">
+              কর্তৃপক্ষ
+            </div>
+          </div>
+        </div>
+      `;
+
+      db.certificateLastMemo = memo;
+      localStorage.setItem(KEY, JSON.stringify(db));
+      renderLastMemo();
+
+      printHTML(`
+        <style>
+          @page{size:A4;margin:12mm}
+          body{color:#000!important}
+          *{color:#000!important;box-shadow:none!important}
+        </style>
+        ${html}
+      `);
+    };
+  }
+})();
