@@ -1,4 +1,3 @@
-
 /* সুফিয়া কমপ্লেক্স - সম্পূর্ণ app.js */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const KEY='rent_manager_free_v1';
@@ -235,6 +234,42 @@ function tenantType(t){
  return 'shop';
 }
 
+/* সর্বশেষ ব্যবহৃত হিসাব নম্বর */
+function bnAccount(n){
+ return String(n).padStart(2,'0').replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[Number(d)]);
+}
+
+function renderAccountNumberGuidance(){
+ const input=$('#accountNo');
+ const type=$('#registerType')?.value;
+
+ if(!input||!type)return;
+
+ let box=$('#accountNumberGuidance');
+
+ if(!box){
+  box=document.createElement('div');
+  box.id='accountNumberGuidance';
+  box.style.cssText=
+   'margin-top:6px;padding:9px;border-radius:8px;background:#eef7f0;color:#17452b;font-size:14px;line-height:1.8';
+
+  input.insertAdjacentElement('afterend',box);
+ }
+
+ const start=type==='shop'?1:51;
+ const end=type==='shop'?50:100;
+
+ const used=db.tenants
+  .filter(t=>tenantType(t)===type)
+  .map(accountNumber)
+  .filter(n=>Number.isInteger(n)&&n>=start&&n<=end);
+
+ const last=used.length?Math.max(...used):null;
+
+ box.textContent='সর্বশেষ ব্যবহৃত হিসাব নম্বর: '+
+  (last===null?'এখনো কোনো নম্বর ব্যবহার হয়নি':bnAccount(last));
+}
+
 /* দোকান অথবা বাসার রেজিস্টার খোলা */
 function showRegister(type){
  if(type!=='shop'&&type!=='house')return;
@@ -335,11 +370,19 @@ function openRegisterForm(type){
  }
 
  showTab('newTenant');
+
+ /* নতুন ফর্মে সর্বশেষ ব্যবহৃত হিসাব নম্বর দেখানো */
+ renderAccountNumberGuidance();
 }
 
 window.openRegisterForm=openRegisterForm;
 window.showRegister=showRegister;
 window.backToRegisterChoices=backToRegisterChoices;
+
+/* হিসাব নম্বরের ধরন পরিবর্তন হলে তথ্য আপডেট */
+if($('#registerType')){
+ $('#registerType').addEventListener('change',renderAccountNumberGuidance);
+}
 
 /* হিসাব বন্ধ বা চালু */
 function setTenantActive(id,active){
@@ -470,7 +513,7 @@ if($('#tenantForm')){
  };
 }
 
-/* ভাড়াটিয়ার তথ্য সম্পাদনা */
+/* ভাড়াটিয়া তথ্য সম্পাদনা */
 function editTenant(id){
  let t=findTenant(id);
  if(!t)return;
