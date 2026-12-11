@@ -1,6 +1,6 @@
+
 /* সুফিয়া কমপ্লেক্স - সম্পূর্ণ app.js */
-const $=s=>document.querySelector(s);
-const $$=s=>[...document.querySelectorAll(s)];
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const KEY='rent_manager_free_v1';
 
 let db=JSON.parse(localStorage.getItem(KEY)||'null')||{
@@ -205,7 +205,7 @@ function renderTenants(){
      </div>
     </div>
     <div>
-     <button class="smallbtn" onclick="profile('${t.id}')">বিস্তারিত</button>
+     <button class="smallbtn" onclick="profile('${t.id}','tenantInfo')">বিস্তারিত</button>
     </div>
    </div>
   </div>
@@ -218,7 +218,6 @@ function renderTenants(){
 
 window.currentRegisterType='';
 
-/* হিসাব নম্বর থেকে রেজিস্টারের ধরন */
 function accountNumber(t){
  return Number(bnToEn(t.accountNo).replace(/\D/g,''));
 }
@@ -261,7 +260,6 @@ function showRegister(type){
  renderRegisters();
 }
 
-/* রেজিস্টার নির্বাচন পাতায় ফেরা */
 function backToRegisterChoices(){
  window.currentRegisterType='';
 
@@ -316,7 +314,6 @@ function renderRegisters(){
  }
 }
 
-/* হিসাব নম্বর দিয়ে অনুসন্ধান */
 if($('#registerSearch')){
  $('#registerSearch').oninput=renderRegisters;
 }
@@ -614,7 +611,7 @@ function printRegister(type){
 window.printRegister=printRegister;
 
 /* ভাড়াটিয়ার বিস্তারিত */
-function profile(id){
+function profile(id,source='register'){
  let t=findTenant(id);
  if(!t)return;
 
@@ -658,14 +655,16 @@ function profile(id){
  $('#modalBody').innerHTML=`
   <h2>${esc(t.name)}</h2>
 
-  <div class="actions" style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0">
-   <button type="button" onclick="editTenant('${t.id}')">সম্পাদনা</button>
-   <button type="button" onclick="addAdvance('${t.id}')">অগ্রিম ভাড়া</button>
-   <button type="button" class="warning"
-    onclick="setTenantActive('${t.id}',${t.active===false?'true':'false'})">
-    ${t.active===false?'হিসাব চালু করুন':'হিসাব বন্ধ করুন'}
-   </button>
-  </div>
+  ${source==='register'?`
+   <div class="actions" style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0">
+    <button type="button" onclick="editTenant('${t.id}')">সম্পাদনা</button>
+    <button type="button" onclick="addAdvance('${t.id}')">অগ্রিম ভাড়া</button>
+    <button type="button" class="warning"
+     onclick="setTenantActive('${t.id}',${t.active===false?'true':'false'})">
+     ${t.active===false?'হিসাব চালু করুন':'হিসাব বন্ধ করুন'}
+    </button>
+   </div>
+  `:''}
 
   <hr>
 
@@ -720,9 +719,89 @@ function profile(id){
 
   <button type="button" class="secondary"
    onclick="showStatementFor('${t.id}')">সম্পূর্ণ হিসাব বিবরণী</button>
+
+  <div style="margin-top:16px">
+   <button type="button" onclick="printTenantDetails('${t.id}')">
+    প্রিন্ট
+   </button>
+  </div>
  `;
 
  $('#modal').hidden=false;
+}
+
+/* বিস্তারিত তথ্য প্রিন্ট */
+function printTenantDetails(id){
+ let t=findTenant(id);
+ if(!t)return;
+
+ let b=totals(id);
+ let type=tenantType(t);
+
+ let bills=db.charges.filter(c=>c.tenant===id)
+  .sort((a,b)=>String(a.month||'').localeCompare(String(b.month||'')));
+
+ let payments=db.payments.filter(p=>p.tenant===id)
+  .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+
+ let billRows=bills.map(c=>{
+  let paid=billPaid(c);
+  let due=Number(c.amount)-paid-waived(c);
+
+  return `<tr>
+   <td>${esc(c.month||'—')}</td>
+   <td>${esc(c.type||'ভাড়া')}</td>
+   <td>${money(c.amount)}</td>
+   <td>${money(paid)}</td>
+   <td>${money(Math.max(0,due))}</td>
+  </tr>`;
+ }).join('');
+
+ let paymentRows=payments.map(p=>`
+  <tr>
+   <td>${esc(p.date||'—')}</td>
+   <td>${esc(p.receiptNo||'—')}</td>
+   <td>${esc(p.month||'—')}</td>
+   <td>${money(p.amount)}</td>
+  </tr>
+ `).join('');
+
+ printHTML(`
+  <h2>সুফিয়া কমপ্লেক্স</h2>
+  <p style="text-align:center">ধুনট, বগুড়া।</p>
+  <h3 style="text-align:center">ভাড়াটিয়ার বিস্তারিত তথ্য</h3>
+
+  <h3>ব্যক্তিগত তথ্য</h3>
+  <p>হিসাব নম্বর: ${esc(t.accountNo||'—')}</p>
+  <p>নাম: ${esc(t.name||'—')}</p>
+  <p>পিতার নাম: ${esc(t.fatherName||'—')}</p>
+  <p>মোবাইল: ${esc(t.phone||'—')}</p>
+  <p>ঠিকানা: ${esc(t.address||'—')}</p>
+  <p>জাতীয় পরিচয়পত্র: ${esc(t.nid||'—')}</p>
+  <p>মিটার নম্বর: ${esc(t.meterNo||'—')}</p>
+  <p>${type==='shop'?'রুম':'বাসা'} নম্বর: ${esc(room(t))}</p>
+  <p>মাসিক ভাড়া: ${money(t.rent)}</p>
+  <p>জামানত: ${money(t.deposit)}</p>
+  ${type==='shop'?`<p>মেয়াদ: ${esc(t.term||'—')}</p>`:''}
+  <p>হিসাবের অবস্থা: ${t.active===false?'বন্ধ':'চালু'}</p>
+
+  <h3>হিসাবের সারাংশ</h3>
+  <p>মোট বিল: ${money(b.charge+waiversTotal(id))}</p>
+  <p>মোট আদায়: ${money(b.paid)}</p>
+  <p>মোট বকেয়া: ${money(Math.max(0,b.due))}</p>
+
+  <h3>বিলের ইতিহাস</h3>
+  <table>
+   <tr><th>মাস</th><th>বিবরণ</th><th>বিল</th><th>আদায়</th><th>বকেয়া</th></tr>
+   ${billRows||'<tr><td colspan="5">কোনো বিল নেই</td></tr>'}
+  </table>
+
+  <h3>আদায় ও রসিদের ইতিহাস</h3>
+  <table>
+   <tr><th>তারিখ</th><th>রসিদ নম্বর</th><th>মাস</th><th>আদায়</th></tr>
+   ${paymentRows||'<tr><td colspan="4">কোনো আদায় নেই</td></tr>'}
+  </table>
+ `);
 }
 
 /* ===== প্রিন্ট ===== */
@@ -1296,14 +1375,14 @@ function showStatementFor(id){
  renderStatement();
 }
 
-/* ===== বিবিধ বিল ও ছাড়ের পুরোনো তথ্য ===== */
+/* ===== বিবিধ বিল ও পুরোনো সংরক্ষিত তথ্য ===== */
 function renderExtra(){
  if(!$('#extraList'))return;
 
  let ws=db.waivers||[];
 
  $('#extraList').innerHTML=ws.length
-  ?'<h3>সংরক্ষিত ছাড়</h3>'+ws.map(w=>`
+  ?'<h3>সংরক্ষিত তথ্য</h3>'+ws.map(w=>`
     <div class="bill">
      ${esc(tname(w.tenant))} |
      ${esc(w.month)} |
@@ -1316,7 +1395,7 @@ function renderExtra(){
 }
 
 function deleteWaiver(id){
- if(!confirm('এই ছাড়ের তথ্য মুছে ফেলবেন?'))return;
+ if(!confirm('এই সংরক্ষিত তথ্য মুছে ফেলবেন?'))return;
 
  db.waivers=db.waivers.filter(w=>w.id!==id);
  save();
@@ -1367,7 +1446,7 @@ if($('#waiverForm')){
     .reduce((s,w)=>s+Number(w.amount),0);
 
   if(amount>available)
-   return alert('ছাড়ের পরিমাণ ওই মাসের অবশিষ্ট বিলের চেয়ে বেশি হতে পারবে না');
+   return alert('পরিমাণ ওই মাসের অবশিষ্ট বিলের চেয়ে বেশি হতে পারবে না');
 
   db.waivers.push({
    id:uid(),
@@ -1381,7 +1460,7 @@ if($('#waiverForm')){
   save();
   e.target.reset();
 
-  alert('ভাড়া ছাড় সংরক্ষণ হয়েছে');
+  alert('তথ্য সংরক্ষণ হয়েছে');
  };
 }
 
