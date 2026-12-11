@@ -1,5 +1,5 @@
 
-const CACHE = 'rent-manager-shell-v13';
+const CACHE = 'rent-manager-shell-v14';
 
 const FILES = [
   './',
@@ -23,7 +23,9 @@ self.addEventListener('activate', event => {
     caches.keys().then(keys =>
       Promise.all(
         keys
-          .filter(key => key.startsWith('rent-manager-shell-') && key !== CACHE)
+          .filter(key =>
+            key.startsWith('rent-manager-shell-') && key !== CACHE
+          )
           .map(key => caches.delete(key))
       )
     ).then(() => self.clients.claim())
@@ -33,14 +35,18 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
 
-  if (event.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (event.request.method !== 'GET' || url.origin !== location.origin) {
+    return;
+  }
 
   event.respondWith(
     fetch(event.request)
       .then(response => {
         if (response.ok) {
           const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put(event.request, copy));
+          caches.open(CACHE).then(cache =>
+            cache.put(event.request, copy)
+          );
         }
         return response;
       })
