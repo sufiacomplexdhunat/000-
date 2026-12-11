@@ -2383,18 +2383,18 @@ mm}
         <!-- প্রতিষ্ঠানের নাম ও ঠিকানা -->
         <div style="
   text-align:center;
-  line-height:1.8;
+  line-height:1.6;
   padding-top:5mm;
 ">
   <div style="
-    font-size:34px;
+    font-size:36px;
     font-weight:bold;
-    margin-bottom:3px;
+    margin-bottom:2px;
   ">
     সুফিয়া কমপ্লেক্স
   </div>
 
-  <div style="font-size:15px">
+  <div style="font-size:16px">
     ধুনট, বগুড়া। মোবা: ০১৩০৯-৪৯৩০৬৯
   </div>
 
@@ -2440,7 +2440,7 @@ mm}
           text-align:justify;
         ">
           <p style="text-indent:35px;margin:0">
-            এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, জনাব
+            এই মর্মে প্রত্যয়ন করা যাচ্ছে যে,
             <b>${clean(rec.tenantName || '')}</b>,
             পিতা: <b>${clean(rec.fatherName || '—')}</b>,
             হিসাব নম্বর: <b>${clean(accountText || '—')}</b>,
@@ -2459,7 +2459,7 @@ mm}
         <div style="
           position:absolute;
           left:5mm;
-          bottom:12mm;
+          bottom:18mm;
           width:48mm;
           text-align:center;
         ">
@@ -2480,7 +2480,7 @@ mm}
         <div style="
           position:absolute;
           right:5mm;
-          bottom:13mm;
+          bottom:18mm;
           text-align:center;
           width:55mm;
         ">
