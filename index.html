@@ -233,10 +233,62 @@
 
 <section id="certificate" class="page" hidden>
   <h2>প্রত্যয়নপত্র</h2>
+
   <div class="card">
-    <label>ভাড়াটিয়া নির্বাচন<select id="certTenant"></select></label>
-    <label>প্রত্যয়নের বিষয়<input id="certPurpose" value="বাসা ভাড়াটিয়া হিসেবে বসবাসের প্রত্যয়ন"></label>
-    <button id="printCert">প্রত্যয়নপত্র প্রিন্ট</button>
+    <nav id="certificateSubNav">
+      <button type="button" data-cert-tab="new" class="active">নতুন প্রত্যয়ন</button>
+      <button type="button" data-cert-tab="issued">প্রদানকৃত প্রত্যয়ন</button>
+      <button type="button" data-cert-tab="verify">প্রত্যয়ন যাচাই</button>
+    </nav>
+
+    <!-- নতুন প্রত্যয়ন -->
+    <div id="certNew">
+      <h3>নতুন প্রত্যয়ন তৈরি</h3>
+
+      <label>হিসাব নম্বর দিয়ে ভাড়াটিয়া খুঁজুন
+        <input id="certSearchInput" type="text"
+          inputmode="numeric" placeholder="হিসাব নম্বর লিখুন">
+      </label>
+
+      <div id="certSearchResults"></div>
+      <div id="certSelectedTenant" class="card" hidden></div>
+
+      <div id="certMemoArea" hidden>
+        <label>স্মারক নম্বর
+          <input id="certMemo" type="text"
+            placeholder="স্মারক নম্বর লিখুন">
+        </label>
+
+        <div id="certLastMemo" class="muted"></div>
+
+        <label>প্রত্যয়ন প্রদানের তারিখ
+          <input id="certDate" type="date">
+        </label>
+
+        <button type="button" id="createCertBtn">
+          প্রত্যয়নপত্র তৈরি ও প্রিন্ট
+        </button>
+      </div>
+    </div>
+
+    <!-- প্রদানকৃত প্রত্যয়ন -->
+    <div id="certIssued" hidden>
+      <h3>প্রদানকৃত প্রত্যয়নের তালিকা</h3>
+      <input id="certIssuedSearch" placeholder="স্মারক নম্বর দিয়ে খুঁজুন">
+      <div id="certIssuedList"></div>
+      <div id="certIssuedDetails"></div>
+    </div>
+
+    <!-- প্রত্যয়ন যাচাই -->
+    <div id="certVerify" hidden>
+      <h3>প্রত্যয়ন যাচাই</h3>
+      <label>স্মারক নম্বর লিখুন
+        <input id="certVerifyMemo" type="text"
+          placeholder="স্মারক নম্বর লিখুন">
+      </label>
+      <button type="button" id="certVerifyBtn">যাচাই করুন</button>
+      <div id="certVerifyResult"></div>
+    </div>
   </div>
 </section>
 
