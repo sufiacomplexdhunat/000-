@@ -1,30 +1,31 @@
 
-/* সুফিয়া কমপ্লেক্স - existing local database compatible extension */
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], KEY='rent_manager_free_v1';
+/* সুফিয়া কমপ্লেক্স - নতুন রেজিস্টারসহ সম্পূর্ণ app.js */
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const KEY='rent_manager_free_v1';
 
 let db=JSON.parse(localStorage.getItem(KEY)||'null')||{
  admin:{phone:'01700000000',password:'ChangeMe123!'},
  units:[],tenants:[],charges:[],payments:[],receiptSeq:0
 };
 
-if(!db.receiptResetV2){
- db.receiptSeq=0;
- db.receiptResetV2=true;
- localStorage.setItem(KEY,JSON.stringify(db));
-}
-
 db.units||=[];
 db.tenants||=[];
 db.charges||=[];
 db.payments||=[];
 db.waivers||=[];
-db.tenants.forEach(t=>{if(t.active===undefined)t.active=true});
+
+db.tenants.forEach(t=>{
+ if(t.active===undefined)t.active=true;
+});
 
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
 const monthNow=()=>{
  let d=new Date();
  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 };
+
 const money=n=>'৳'+Number(n||0).toLocaleString('bn-BD');
 
 function save(){
@@ -38,6 +39,10 @@ function esc(s){
  }[c]));
 }
 
+function bnToEn(s){
+ return String(s??'').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d));
+}
+
 function room(t){
  let old=db.units.find(u=>u.id===t.unit);
  return old?old.unit:(t.unit||'—');
@@ -45,6 +50,14 @@ function room(t){
 
 function tname(id){
  return db.tenants.find(t=>t.id===id)?.name||'অজানা';
+}
+
+function activeTenants(){
+ return db.tenants.filter(t=>t.active!==false&&!t.archived);
+}
+
+function findTenant(id){
+ return db.tenants.find(t=>t.id===id);
 }
 
 function waived(c){
@@ -77,7 +90,7 @@ function waiversTotal(id){
 
 function ensureBills(){
  let m=monthNow();
- db.tenants.filter(t=>t.active!==false).forEach(t=>{
+ activeTenants().forEach(t=>{
   if(t.rent&&!db.charges.some(c=>
    c.tenant===t.id&&c.month===m&&c.type==='ভাড়া'
   )){
@@ -96,16 +109,18 @@ function showTab(id){
   x.classList.toggle('active',x.dataset.tab===id)
  );
  render();
+
+ if(id==='tenantRegisters')renderRegisters();
+ if(id==='monthlyReport')renderMonthlyReport();
 }
 
 function render(){
  if($('#sTenants'))
-  $('#sTenants').textContent=db.tenants
-   .filter(t=>t.active!==false).length.toLocaleString('bn-BD');
+  $('#sTenants').textContent=activeTenants().length.toLocaleString('bn-BD');
 
  if($('#sDue'))
   $('#sDue').textContent=money(
-   db.tenants.reduce((a,t)=>a+Math.max(0,totals(t.id).due),0)
+   activeTenants().reduce((a,t)=>a+Math.max(0,totals(t.id).due),0)
   );
 
  if($('#sPaid'))
@@ -114,6 +129,7 @@ function render(){
   );
 
  renderTenants();
+ renderRegisters();
  renderBills();
  renderReceipts();
  fillTenantSelects();
@@ -122,8 +138,8 @@ function render(){
 }
 
 function fillTenantSelects(){
- let opts=db.tenants.map(t=>
-  `<option value="${t.id}">${esc(t.name)} — ${esc(room(t))}</option>`
+ let opts=activeTenants().map(t=>
+  `<option value="${esc(t.id)}">${esc(t.accountNo||'')} — ${esc(t.name)} — ${esc(room(t))}</option>`
  ).join('');
 
  ['certTenant','statementTenant','miscTenant','waiverTenant','manualTenant']
@@ -132,7 +148,7 @@ function fillTenantSelects(){
   if(!el)return;
   let old=el.value;
   el.innerHTML=opts;
-  if(db.tenants.some(t=>t.id===old))el.value=old;
+  if(activeTenants().some(t=>t.id===old))el.value=old;
  });
 }
 
@@ -140,7 +156,10 @@ function clearForm(){
  if(!$('#tenantForm'))return;
  $('#tenantForm').reset();
  $('#tenantId').value='';
+ if($('#registerType'))$('#registerType').value='';
  $('#tenantFormTitle').textContent='নতুন ভাড়াটিয়া যোগ';
+ if($('#termLabel'))$('#termLabel').hidden=true;
+ if($('#unitLabel'))$('#unitLabel').firstChild.textContent='বাসা/রুম নম্বর *';
 }
 
 function renderTenants(){
@@ -148,7 +167,7 @@ function renderTenants(){
 
  let q=($('#tenantSearch')?.value||'').toLowerCase();
 
- let a=db.tenants.filter(t=>
+ let a=activeTenants().filter(t=>
   [t.name,t.accountNo,t.phone,t.address,t.nid,room(t)]
    .join(' ').toLowerCase().includes(q)
  );
@@ -158,9 +177,7 @@ function renderTenants(){
    <div class="row">
     <div>
      <h3>${esc(t.name)}
-      <span class="status ${t.active===false?'closed':''}">
-       ${t.active===false?'হিসাব বন্ধ':'চালু'}
-      </span>
+      <span class="status">চালু</span>
      </h3>
      <div>হিসাব: ${esc(t.accountNo||'—')} | রুম: ${esc(room(t))}</div>
      <div>
@@ -171,40 +188,133 @@ function renderTenants(){
     </div>
     <div>
      <button class="smallbtn" onclick="profile('${t.id}')">বিস্তারিত</button>
-     <button class="smallbtn secondary" onclick="editTenant('${t.id}')">সম্পাদনা</button>
-     ${t.active===false
-      ?`<button class="smallbtn success" onclick="setTenantActive('${t.id}',true)">হিসাব চালু</button>`
-      :`<button class="smallbtn warning" onclick="setTenantActive('${t.id}',false)">হিসাব বন্ধ</button>`
-     }
-     <button class="smallbtn danger" onclick="deleteTenant('${t.id}')">মুছুন</button>
     </div>
    </div>
   </div>
  `).join('')||'<p>কোনো ভাড়াটিয়া পাওয়া যায়নি।</p>';
 }
 
+/* ===== ভাড়াটিয়া রেজিস্টার ===== */
+
+function accountNumber(t){
+ return Number(bnToEn(t.accountNo).replace(/\D/g,''));
+}
+
+function tenantType(t){
+ if(t.registerType==='shop'||t.registerType==='house')return t.registerType;
+ let n=accountNumber(t);
+ if(n>=1&&n<=50)return 'shop';
+ if(n>=51&&n<=100)return 'house';
+ return 'shop';
+}
+
+function renderRegisters(){
+ if(!$('#shopRegisterList')||!$('#houseRegisterList'))return;
+
+ const shops=activeTenants().filter(t=>tenantType(t)==='shop')
+  .sort((a,b)=>accountNumber(a)-accountNumber(b));
+
+ const houses=activeTenants().filter(t=>tenantType(t)==='house')
+  .sort((a,b)=>accountNumber(a)-accountNumber(b));
+
+ const card=t=>`
+  <div class="tenant register-tenant">
+   <div class="row">
+    <div>
+     <h3>${esc(t.name)}</h3>
+     <div>হিসাব নম্বর: ${esc(t.accountNo||'—')}</div>
+     <div>মিটার: ${esc(t.meterNo||'—')} |
+      ${tenantType(t)==='shop'?'রুম':'বাসা'}: ${esc(room(t))}
+     </div>
+     <div>মোবাইল: ${esc(t.phone||'—')} | ভাড়া: ${money(t.rent)}</div>
+     <div>জামানত: ${money(t.deposit)} |
+      ${tenantType(t)==='shop'?'মেয়াদ: '+esc(t.term||'—'):''}
+     </div>
+     <div class="muted">পিতার নাম: ${esc(t.fatherName||'—')} |
+      সাং: ${esc(t.village||'—')}
+     </div>
+    </div>
+    <div>
+     <button class="smallbtn secondary" onclick="editTenant('${t.id}')">সম্পাদনা</button>
+     <button class="smallbtn" onclick="addAdvance('${t.id}')">অগ্রিম বিল যোগ</button>
+     <button class="smallbtn warning" onclick="setTenantActive('${t.id}',false)">হিসাব বন্ধ</button>
+     <button class="smallbtn danger" onclick="deleteTenant('${t.id}')">মুছুন</button>
+    </div>
+   </div>
+  </div>
+ `;
+
+ $('#shopRegisterList').innerHTML=shops.map(card).join('')||
+  '<p>দোকান ভাড়া রেজিস্টারে কোনো ভাড়াটিয়া নেই।</p>';
+
+ $('#houseRegisterList').innerHTML=houses.map(card).join('')||
+  '<p>বাসা ভাড়া রেজিস্টারে কোনো ভাড়াটিয়া নেই।</p>';
+}
+
+function openRegisterForm(type){
+ clearForm();
+
+ $('#registerType').value=type;
+ $('#tenantFormTitle').textContent=
+  type==='shop'?'নতুন দোকান ভাড়াটিয়া যোগ':'নতুন বাসা ভাড়াটিয়া যোগ';
+
+ if($('#termLabel'))$('#termLabel').hidden=type!=='shop';
+
+ if($('#unitLabel'))$('#unitLabel').firstChild.textContent=
+  type==='shop'?'রুম নম্বর *':'বাসা নম্বর *';
+
+ showTab('newTenant');
+}
+
+window.openRegisterForm=openRegisterForm;
+
 function setTenantActive(id,active){
- let t=db.tenants.find(x=>x.id===id);
+ let t=findTenant(id);
  if(!t)return;
+
  if(!confirm(active
   ?`${t.name}-এর হিসাব আবার চালু করবেন?`
-  :`${t.name}-এর হিসাব বন্ধ করবেন?`
+  :`${t.name}-এর হিসাব বন্ধ করবেন? বন্ধ থাকলে নতুন মাসিক বিল তৈরি হবে না।`
  ))return;
+
  t.active=active;
  save();
 }
 
 function deleteTenant(id){
- let t=db.tenants.find(x=>x.id===id);
- if(!t)return;
- if(!confirm(`ভাড়াটিয়া ${t.name} এবং তার বিল/পেমেন্ট স্থায়ীভাবে মুছে যাবে। ব্যাকআপ নিয়েছেন?`))return;
+ let t=findTenant(id);
+ if(!t||t.archived)return;
 
- db.tenants=db.tenants.filter(x=>x.id!==id);
- db.charges=db.charges.filter(x=>x.tenant!==id);
- db.payments=db.payments.filter(x=>x.tenant!==id);
- db.waivers=db.waivers.filter(x=>x.tenant!==id);
+ if(!confirm(
+  `${t.name}-কে রেজিস্টার থেকে মুছে আড়াল করবেন?\nপুরোনো বিল, রসিদ ও পেমেন্টের ইতিহাস সংরক্ষিত থাকবে।`
+ ))return;
+
+ t.archived=true;
+ t.active=false;
  save();
  clearForm();
+}
+
+/* হিসাব নম্বর যাচাই */
+function validateAccountNo(value,type,editingId){
+ let n=Number(bnToEn(value).trim());
+
+ if(!Number.isInteger(n))return 'সঠিক হিসাব নম্বর লিখুন।';
+
+ if(type==='shop'&&(n<1||n>50))
+  return 'দোকানের হিসাব নম্বর ০১ থেকে ৫০-এর মধ্যে হতে হবে।';
+
+ if(type==='house'&&(n<51||n>100))
+  return 'বাসার হিসাব নম্বর ৫১ থেকে ১০০-এর মধ্যে হতে হবে।';
+
+ let duplicate=db.tenants.find(t=>
+  !t.archived&&t.id!==editingId&&
+  Number(bnToEn(t.accountNo))===n
+ );
+
+ if(duplicate)return 'এই হিসাব নম্বরটি আগে থেকেই ব্যবহার করা হয়েছে।';
+
+ return '';
 }
 
 if($('#tenantForm')){
@@ -212,19 +322,38 @@ if($('#tenantForm')){
   e.preventDefault();
 
   let id=$('#tenantId').value;
-  let old=id?db.tenants.find(x=>x.id===id):null;
+  let old=id?findTenant(id):null;
+  let type=$('#registerType')?.value||old?.registerType||'';
+
+  if(!type){
+   let n=Number(bnToEn($('#accountNo').value));
+   type=n>=51?'house':'shop';
+  }
+
+  let accountNo=bnToEn($('#accountNo').value.trim());
+  let error=validateAccountNo(accountNo,type,id);
+
+  if(error)return alert(error);
 
   let t={
+   ...(old||{}),
    id:id||uid(),
-   accountNo:$('#accountNo').value.trim(),
+   accountNo,
    name:$('#name').value.trim(),
+   fatherName:$('#fatherName')?.value.trim()||'',
+   village:$('#village')?.value.trim()||'',
    phone:$('#phone').value.trim(),
    address:$('#address').value.trim(),
    nid:$('#nid').value.trim(),
+   meterNo:$('#meterNo')?.value.trim()||'',
    unit:$('#unit').value.trim(),
    rent:Number($('#rent').value),
    deposit:Number($('#deposit').value||0),
-   active:old?old.active!==false:true
+   term:type==='shop'?($('#term')?.value.trim()||''):'',
+   registerType:type,
+   entryDate:old?.entryDate||localToday(),
+   active:old?old.active!==false:true,
+   archived:false
   };
 
   if(id){
@@ -232,34 +361,146 @@ if($('#tenantForm')){
    if(i>=0)db.tenants[i]=t;
   }else{
    db.tenants.push(t);
-   if(t.rent)db.charges.push({
-    id:uid(),tenant:t.id,month:monthNow(),type:'ভাড়া',amount:t.rent
-   });
+   if(t.rent&&t.active!==false){
+    db.charges.push({
+     id:uid(),tenant:t.id,month:monthNow(),type:'ভাড়া',amount:t.rent
+    });
+   }
   }
 
   save();
   clearForm();
   alert('তথ্য সংরক্ষণ হয়েছে');
+  showTab('tenantRegisters');
  };
 }
 
 function editTenant(id){
- let t=db.tenants.find(x=>x.id===id);
+ let t=findTenant(id);
  if(!t)return;
 
  $('#tenantId').value=t.id;
- ['accountNo','name','phone','address','nid','rent','deposit']
- .forEach(k=>$('#'+k).value=t[k]??'');
+ $('#registerType').value=tenantType(t);
+
+ [
+  'accountNo','name','fatherName','village','phone','address',
+  'nid','meterNo','rent','deposit','term'
+ ].forEach(k=>{
+  if($('#'+k))$('#'+k).value=t[k]??'';
+ });
 
  $('#unit').value=room(t);
- $('#tenantFormTitle').textContent='ভাড়াটিয়ার তথ্য সম্পাদনা';
 
- if($('#newTenant'))showTab('newTenant');
- else window.scrollTo(0,0);
+ if($('#termLabel'))$('#termLabel').hidden=tenantType(t)!=='shop';
+
+ if($('#unitLabel'))$('#unitLabel').firstChild.textContent=
+  tenantType(t)==='shop'?'রুম নম্বর *':'বাসা নম্বর *';
+
+ $('#tenantFormTitle').textContent='ভাড়াটিয়ার তথ্য সম্পাদনা';
+ showTab('newTenant');
 }
 
+function addAdvance(id){
+ let t=findTenant(id);
+ if(!t||t.archived||t.active===false)
+  return alert('বন্ধ হিসাবের জন্য অগ্রিম বিল যোগ করা যাবে না।');
+
+ let n=Number(prompt('অগ্রিম বিলের পরিমাণ লিখুন:'));
+ if(!Number.isFinite(n)||n<=0)return;
+
+ let month=prompt('কোন মাসের বিল? YYYY-MM লিখুন:',monthNow());
+ if(!month||! /^\d{4}-\d{2}$/.test(month))
+  return alert('মাস সঠিকভাবে লিখুন।');
+
+ db.charges.push({
+  id:uid(),tenant:id,month,type:'অগ্রিম',amount:n
+ });
+
+ save();
+ alert('অগ্রিম বিল যোগ হয়েছে।');
+}
+
+function printRegister(type){
+ let list=activeTenants().filter(t=>tenantType(t)===type)
+  .sort((a,b)=>accountNumber(a)-accountNumber(b));
+
+ let title=type==='shop'?'দোকান ভাড়া রেজিস্টার':'বাসা ভাড়া রেজিস্টার';
+
+ let rows=list.map(t=>{
+  let history=db.payments.filter(p=>p.tenant===t.id)
+   .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+
+  let historyRows=history.map(p=>`
+   <tr>
+    <td>${esc(p.date||'—')}</td>
+    <td>${esc(p.receiptNo||'—')}</td>
+    <td>${esc(p.month||'—')}</td>
+    <td>${money(p.amount)}</td>
+   </tr>
+  `).join('');
+
+  return `
+   <tr>
+    <td>${esc(t.accountNo||'—')}</td>
+    <td>${esc(t.meterNo||'—')}</td>
+    <td>${esc(room(t))}</td>
+    <td>${money(t.rent)}</td>
+    <td>${money(t.deposit)}</td>
+    ${type==='shop'?`<td>${esc(t.term||'—')}</td>`:''}
+    <td>${esc(t.name||'—')}</td>
+    <td>${esc(t.fatherName||'—')}</td>
+    <td>${esc(t.village||'—')}</td>
+    <td>${esc(t.phone||'—')}</td>
+    <td>${esc(t.entryDate||'—')}</td>
+   </tr>
+   <tr>
+    <td colspan="${type==='shop'?11:10}">
+     <b>লেনদেনের ইতিহাস</b>
+     <table class="history">
+      <tr><th>তারিখ</th><th>রসিদ নম্বর</th><th>মাসের নাম</th><th>ভাড়ার পরিমাণ</th></tr>
+      ${historyRows||'<tr><td colspan="4">কোনো লেনদেন নেই</td></tr>'}
+     </table>
+    </td>
+   </tr>
+  `;
+ }).join('');
+
+ let leftHeaders=`
+  <th>হিসাব নম্বর</th><th>মিটার নম্বর</th>
+  <th>${type==='shop'?'রুম নম্বর':'বাসা নম্বর'}</th>
+  <th>ভাড়ার পরিমাণ</th><th>জামানত</th>
+  ${type==='shop'?'<th>মেয়াদ</th>':''}
+ `;
+
+ let rightHeaders=`
+  <th>নাম</th><th>পিতার নাম</th><th>সাং-</th>
+  <th>মোবাইল নম্বর</th><th>তারিখ</th>
+ `;
+
+ printHTML(`
+  <h2 style="text-align:center">সুফিয়া কমপ্লেক্স</h2>
+  <p style="text-align:center">ধুনট, বগুড়া।</p>
+  <h3 style="text-align:center">${title}</h3>
+  <table class="register-table">
+   <tr>${leftHeaders}${rightHeaders}</tr>
+   ${rows||`<tr><td colspan="${type==='shop'?11:10}">কোনো তথ্য নেই</td></tr>`}
+  </table>
+  <style>
+   .register-table{width:100%;border-collapse:collapse;font-size:10px}
+   .register-table th,.register-table td{border:1px solid #555;padding:5px}
+   .register-table th{background:#eee;text-align:center}
+   .history{width:100%;border-collapse:collapse;margin-top:5px}
+   .history th,.history td{border:1px solid #888;padding:4px}
+   @media print{.register-table{font-size:9px}}
+  </style>
+ `);
+}
+
+window.printRegister=printRegister;
+
+/* ভাড়াটিয়ার বিস্তারিত */
 function profile(id){
- let t=db.tenants.find(x=>x.id===id);
+ let t=findTenant(id);
  if(!t)return;
 
  let b=totals(id);
@@ -267,22 +508,21 @@ function profile(id){
  $('#modalBody').innerHTML=`
   <h2>${esc(t.name)}</h2>
   <p>হিসাব নম্বর: ${esc(t.accountNo||'—')}</p>
+  <p>মিটার নম্বর: ${esc(t.meterNo||'—')}</p>
   <p>বাসা/রুম: ${esc(room(t))}</p>
   <p>হিসাবের অবস্থা: ${t.active===false?'বন্ধ':'চালু'}</p>
+  <p>পিতার নাম: ${esc(t.fatherName||'—')}</p>
+  <p>সাং: ${esc(t.village||'—')}</p>
   <p>মোবাইল: ${esc(t.phone||'—')}</p>
   <p>ঠিকানা: ${esc(t.address||'—')}</p>
   <p>জাতীয় পরিচয়পত্র: ${esc(t.nid||'—')}</p>
-  <p>মাসিক ভাড়া: ${money(t.rent)} | জমা: ${money(t.deposit)}</p>
+  <p>মাসিক ভাড়া: ${money(t.rent)} | জামানত: ${money(t.deposit)}</p>
   <p>
    মোট বিল: ${money(b.charge+waiversTotal(id))} |
    আদায়: ${money(b.paid)} |
    ছাড়: ${money(waiversTotal(id))} |
    বকেয়া: ${money(Math.max(0,b.due))}
   </p>
-  <label>অগ্রিম বিলের পরিমাণ
-   <input id="advanceAmount" type="number" min="1">
-  </label>
-  <button onclick="addAdvance('${id}')">অগ্রিম বিল যোগ</button>
   <button class="secondary" onclick="printTenant('${id}')">তথ্য প্রিন্ট</button>
   <button class="secondary" onclick="showStatementFor('${id}')">হিসাব বিবরণী</button>
  `;
@@ -290,17 +530,7 @@ function profile(id){
  $('#modal').hidden=false;
 }
 
-function addAdvance(id){
- let n=Number($('#advanceAmount').value);
- if(!n)return alert('টাকার পরিমাণ লিখুন');
-
- db.charges.push({
-  id:uid(),tenant:id,month:monthNow(),type:'অগ্রিম',amount:n
- });
- save();
- profile(id);
-}
-
+/* ===== প্রিন্ট ===== */
 function printHTML(html){
  let w=window.open('','_blank');
 
@@ -352,24 +582,27 @@ function printHTML(html){
 }
 
 function printTenant(id){
- let t=db.tenants.find(x=>x.id===id);
+ let t=findTenant(id);
  if(!t)return;
 
  printHTML(`
   <h2>ভাড়াটিয়ার তথ্য</h2>
   <p>নাম: ${esc(t.name)}</p>
   <p>হিসাব নম্বর: ${esc(t.accountNo||'—')}</p>
-  <p>রুম: ${esc(room(t))}</p>
+  <p>মিটার নম্বর: ${esc(t.meterNo||'—')}</p>
+  <p>রুম/বাসা: ${esc(room(t))}</p>
+  <p>পিতার নাম: ${esc(t.fatherName||'—')}</p>
+  <p>সাং: ${esc(t.village||'—')}</p>
   <p>মোবাইল: ${esc(t.phone||'—')}</p>
   <p>ঠিকানা: ${esc(t.address||'—')}</p>
   <p>এনআইডি: ${esc(t.nid||'—')}</p>
   <p>মাসিক ভাড়া: ${money(t.rent)}</p>
-  <p>জমা: ${money(t.deposit)}</p>
+  <p>জামানত: ${money(t.deposit)}</p>
  `);
 }
 
 function printTenantList(){
- let rows=db.tenants.map((t,i)=>`
+ let rows=activeTenants().map((t,i)=>`
   <tr>
    <td>${i+1}</td>
    <td>${esc(t.name)}</td>
@@ -393,12 +626,19 @@ function printTenantList(){
  `);
 }
 
+/* ===== রসিদ ===== */
 function nextReceiptNo(){
  db.receiptSeq=(Number(db.receiptSeq)||0)+1;
  return 'A '+String(db.receiptSeq).padStart(3,'0');
 }
 
-/* ভাড়া আদায় */
+function localToday(){
+ let d=new Date();
+ return d.getFullYear()+'-'+
+  String(d.getMonth()+1).padStart(2,'0')+'-'+
+  String(d.getDate()).padStart(2,'0');
+}
+
 function renderBills(){
  if(!document.getElementById('rentCollectionPanels')){
   const host=document.getElementById('billList');
@@ -429,14 +669,17 @@ function renderBills(){
  const currentMonth=monthNow();
 
  const unpaid=db.charges.map(c=>{
-  const tenant=db.tenants.find(t=>t.id===c.tenant);
+  const tenant=findTenant(c.tenant);
   return {
    ...c,
    paid:billPaid(c),
    waived:waived(c),
-   account:tenant?.accountNo||''
+   account:tenant?.accountNo||'',
+   archived:tenant?.archived===true,
+   active:tenant?.active!==false
   };
  }).filter(c=>
+  !c.archived&&c.active&&
   Number(c.amount)>c.paid+c.waived&&
   (!q||String(c.account).toLowerCase().includes(q))
  );
@@ -474,15 +717,14 @@ function collect(id){
  let c=db.charges.find(x=>x.id===id);
  if(!c)return;
 
+ let t=findTenant(c.tenant);
+ if(!t||t.active===false||t.archived)
+  return alert('এই হিসাবটি বন্ধ আছে।');
+
  let left=Number(c.amount)-billPaid(c)-waived(c);
  let n=Number(prompt(`আদায়ের পরিমাণ লিখুন (সর্বোচ্চ ${left})`,left));
 
  if(!n||n<=0||n>left)return;
-
- let d=new Date();
- let dateValue=d.getFullYear()+'-'+
-  String(d.getMonth()+1).padStart(2,'0')+'-'+
-  String(d.getDate()).padStart(2,'0');
 
  let wrap=document.createElement('div');
  wrap.style.cssText='position:fixed;inset:0;background:#0008;z-index:9999;display:grid;place-items:center;padding:16px';
@@ -508,7 +750,7 @@ function collect(id){
  let picker=wrap.querySelector('#paymentDatePicker');
  let ri=wrap.querySelector('#paymentReceiptNo');
 
- picker.value=dateValue;
+ picker.value=localToday();
  ri.value='A '+String((Number(db.receiptSeq)||0)+1).padStart(3,'0');
 
  wrap.querySelector('#cancelPaymentDate').onclick=()=>wrap.remove();
@@ -536,13 +778,6 @@ function collect(id){
  };
 }
 
-function localToday(){
- let d=new Date();
- return d.getFullYear()+'-'+
-  String(d.getMonth()+1).padStart(2,'0')+'-'+
-  String(d.getDate()).padStart(2,'0');
-}
-
 function submitManualPayment(e){
  e.preventDefault();
 
@@ -552,9 +787,12 @@ function submitManualPayment(e){
  let date=$('#manualDate').value;
  let customNo=$('#manualReceiptNo').value.trim();
 
- let t=db.tenants.find(x=>x.id===tenant);
+ let t=findTenant(tenant);
 
- if(!t||!month||!date||!Number.isFinite(amount)||amount<=0)
+ if(!t||t.archived||t.active===false)
+  return alert('চালু ভাড়াটিয়া নির্বাচন করুন।');
+
+ if(!month||!date||!Number.isFinite(amount)||amount<=0)
   return alert('সব তথ্য সঠিকভাবে দিন');
 
  let c=db.charges.find(x=>
@@ -563,7 +801,7 @@ function submitManualPayment(e){
 
  if(!c){
   if(Number(t.rent||0)<=0)
-   return alert('এই ভাড়াটিয়ার মাসিক ভাড়া নির্ধারণ করা নেই। আগে ভাড়ার পরিমাণ যোগ করুন।');
+   return alert('এই ভাড়াটিয়ার মাসিক ভাড়া নির্ধারণ করা নেই।');
 
   c={
    id:uid(),tenant,month,type:'ভাড়া',amount:Number(t.rent)
@@ -683,7 +921,7 @@ const SUFIA_PORTAL_URL=
  "https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
 
 function receiptMarkup(p,copy){
- let t=db.tenants.find(x=>x.id===p.tenant)||{};
+ let t=findTenant(p.tenant)||{};
  let [y,m]=String(p.month||'').split('-');
 
  let months=[
@@ -730,7 +968,7 @@ function printReceipt(id){
  );
 }
 
-/* হিসাব বিবরণী */
+/* ===== হিসাব বিবরণী ===== */
 function monthLabel(m){
  let [y,n]=m.split('-');
  return [
@@ -744,7 +982,7 @@ function statementHTML(id){
  let ws=db.waivers.filter(w=>w.tenant===id);
  let ps=db.payments.filter(p=>p.tenant===id);
 
- let months=[...new Set([...cs,...ws,...ps].map(x=>x.month))].sort();
+ let months=[...new Set([...cs,...ws,...ps].map(x=>x.month))].filter(Boolean).sort();
 
  let rows=months.map(m=>{
   let bill=cs.filter(x=>x.month===m)
@@ -786,7 +1024,7 @@ function renderStatement(){
   return;
  }
 
- let t=db.tenants.find(x=>x.id===id);
+ let t=findTenant(id);
  let b=totals(id);
 
  $('#statementView').innerHTML=`
@@ -805,7 +1043,7 @@ function renderStatement(){
 }
 
 function printStatement(id){
- let t=db.tenants.find(x=>x.id===id);
+ let t=findTenant(id);
  if(!t)return;
  printHTML(`
   <h2>ভাড়াটিয়ার হিসাব বিবরণী</h2>
@@ -821,7 +1059,7 @@ function showStatementFor(id){
  renderStatement();
 }
 
-/* বিবিধ ছাড় */
+/* ===== বিবিধ বিল ও ছাড় ===== */
 function renderExtra(){
  if(!$('#extraList'))return;
 
@@ -913,21 +1151,18 @@ function refreshMonths(){
  if($('#miscMonth'))$('#miscMonth').value=monthNow();
 }
 
-/* মাসিক ভাড়া আদায় রিপোর্ট */
-
+/* ===== মাসিক রিপোর্ট ===== */
 function renderMonthlyReport(){
  if(!$('#monthlyReportView'))return;
 
  let selected=$('#reportMonth')?.value||monthNow();
 
- let payments=db.payments.filter(p=>{
-  return String(p.month||'').slice(0,7)===selected&&p.type==='ভাড়া';
- }).sort((a,b)=>{
-  return String(a.date||'').localeCompare(String(b.date||''));
- });
+ let payments=db.payments.filter(p=>
+  String(p.month||'').slice(0,7)===selected&&p.type==='ভাড়া'
+ ).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
 
  let rows=payments.map(p=>{
-  let t=db.tenants.find(x=>x.id===p.tenant)||{};
+  let t=findTenant(p.tenant)||{};
   return `
    <tr>
     <td>${esc(t.accountNo||'—')}</td>
@@ -947,15 +1182,11 @@ function renderMonthlyReport(){
    <p style="text-align:center">ধুনট, বগুড়া।</p>
    <h3 style="text-align:center">মাসিক ভাড়া আদায়ের রিপোর্ট</h3>
    <p><b>মাসের নাম:</b> ${esc(monthLabel(selected))}</p>
-
    <table style="width:100%;border-collapse:collapse">
     <thead>
      <tr>
-      <th>হিসাব নম্বর</th>
-      <th>নাম</th>
-      <th>রসিদ নম্বর</th>
-      <th>ভাড়ার পরিমাণ</th>
-      <th>তারিখ</th>
+      <th>হিসাব নম্বর</th><th>নাম</th><th>রসিদ নম্বর</th>
+      <th>ভাড়ার পরিমাণ</th><th>তারিখ</th>
      </tr>
     </thead>
     <tbody>
@@ -964,8 +1195,7 @@ function renderMonthlyReport(){
     <tfoot>
      <tr>
       <th colspan="3" style="text-align:right">মোট আদায়</th>
-      <th>${money(total)}</th>
-      <th></th>
+      <th>${money(total)}</th><th></th>
      </tr>
     </tfoot>
    </table>
@@ -973,24 +1203,20 @@ function renderMonthlyReport(){
  `;
 }
 
-
 function printMonthlyReport(){
  if(!$('#monthlyReportView'))return;
  renderMonthlyReport();
-
- let content=$('#monthlyReportView').innerHTML;
-
  printHTML(`
   <style>
    .monthly-report table{width:100%;border-collapse:collapse}
    .monthly-report th,.monthly-report td{border:1px solid #555;padding:8px;text-align:left}
    .monthly-report th{text-align:center}
   </style>
-  ${content}
+  ${$('#monthlyReportView').innerHTML}
  `);
 }
 
-/* বাটন ও ফর্ম */
+/* ===== বাটন ও ফর্ম ===== */
 if($('#printTenantList'))$('#printTenantList').onclick=printTenantList;
 if($('#manualPaymentForm'))$('#manualPaymentForm').onsubmit=submitManualPayment;
 
@@ -1006,17 +1232,12 @@ if($('#reportMonth')){
  $('#reportMonth').onchange=renderMonthlyReport;
 }
 
-if($('#showMonthlyReport')){
- $('#showMonthlyReport').onclick=renderMonthlyReport;
-}
-
-if($('#printMonthlyReport')){
- $('#printMonthlyReport').onclick=printMonthlyReport;
-}
+if($('#showMonthlyReport'))$('#showMonthlyReport').onclick=renderMonthlyReport;
+if($('#printMonthlyReport'))$('#printMonthlyReport').onclick=printMonthlyReport;
 
 if($('#printCert')){
  $('#printCert').onclick=()=>{
-  let t=db.tenants.find(x=>x.id===$('#certTenant').value);
+  let t=findTenant($('#certTenant').value);
   if(!t)return alert('আগে ভাড়াটিয়া যোগ করুন');
 
   printHTML(`
@@ -1057,13 +1278,15 @@ if($('#restoreFile')){
   r.onload=()=>{
    try{
     let d=JSON.parse(r.result);
-
     if(!d.tenants||!d.charges||!d.payments)throw 0;
     if(!confirm('বর্তমান ডাটা প্রতিস্থাপন করবেন?'))return;
 
     db=d;
-    db.tenants.forEach(t=>{if(t.active===undefined)t.active=true});
+    db.tenants.forEach(t=>{
+     if(t.active===undefined)t.active=true;
+    });
     db.waivers||=[];
+    db.units||=[];
 
     localStorage.setItem(KEY,JSON.stringify(db));
     render();
@@ -1126,19 +1349,17 @@ if($('#tenantPortalSyncBtn')){
  $('#tenantPortalSyncBtn').onclick=syncTenantPortal;
 }
 
-/* লগইন হওয়ার পর বাটন দেখানো */
 function start(){
-  $('#login').hidden=true;
-  $('#app').hidden=false;
+ $('#login').hidden=true;
+ $('#app').hidden=false;
+ $('#logoutBtn').hidden=false;
 
-  $('#logoutBtn').hidden=false;
+ const syncBtn=$('#tenantPortalSyncBtn');
+ if(syncBtn)syncBtn.hidden=false;
 
-  const syncBtn=$('#tenantPortalSyncBtn');
-  if(syncBtn) syncBtn.hidden=false;
-
-  ensureBills();
-  refreshMonths();
-  render();
+ ensureBills();
+ refreshMonths();
+ render();
 }
 
 function hideLoggedInButtons(){
@@ -1158,15 +1379,15 @@ if('serviceWorker'in navigator){
  });
 }
 
-/* Sufia Complex Tenant Portal Sync */
+/* ===== Tenant Portal Sync ===== */
 async function syncTenantPortal(){
  const key=prompt("গোপন ADMIN_KEY লিখুন:");
  if(!key)return;
 
- (db.payments||[]).forEach(ensureReceiptQrToken);
+ db.payments.forEach(ensureReceiptQrToken);
  localStorage.setItem(KEY,JSON.stringify(db));
 
- const tenants=(db.tenants||[]).map(t=>({
+ const tenants=activeTenants().map(t=>({
   id:String(t.id),
   accountNo:String(t.accountNo||"").trim(),
   name:t.name||"",
@@ -1175,16 +1396,16 @@ async function syncTenantPortal(){
   unit:String(t.unit||""),
   address:t.address||"",
   rent:Number(t.rent)||0,
-  active:t.active!==false&&t.active!==0
+  active:t.active!==false
  }));
 
  const accountById=new Map(
-  (db.tenants||[]).map(t=>[
+  db.tenants.map(t=>[
    String(t.id),String(t.accountNo||"").trim()
   ])
  );
 
- const charges=(db.charges||[]).map(x=>({
+ const charges=db.charges.map(x=>({
   id:String(x.id),
   tenantId:String(x.tenant),
   accountNo:accountById.get(String(x.tenant))||"",
@@ -1193,7 +1414,7 @@ async function syncTenantPortal(){
   title:x.type||"ভাড়া"
  })).filter(x=>x.accountNo);
 
- const payments=(db.payments||[]).map(x=>({
+ const payments=db.payments.map(x=>({
   id:String(x.id),
   tenantId:String(x.tenant),
   accountNo:accountById.get(String(x.tenant))||"",
@@ -1204,7 +1425,7 @@ async function syncTenantPortal(){
   qrToken:x.qrToken||""
  })).filter(x=>x.accountNo);
 
- const waivers=(db.waivers||[]).map(x=>({
+ const waivers=db.waivers.map(x=>({
   id:String(x.id),
   tenantId:String(x.tenant),
   accountNo:accountById.get(String(x.tenant))||"",
@@ -1238,7 +1459,7 @@ async function syncTenantPortal(){
 
 window.syncTenantPortal=syncTenantPortal;
 
-/* ===== ভাড়াটিয়ার সংশোধনের আবেদন: মালিক প্যানেল ===== */
+/* ===== সংশোধনের আবেদন ===== */
 (function(){
  const PORTAL="https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
  let adminKey="";
@@ -1250,7 +1471,6 @@ window.syncTenantPortal=syncTenantPortal;
  const resolvedList=$('#resolvedCorrectionList');
  const refreshButton=$('#refreshCorrectionRequests');
 
- let currentTab='new';
  let cachedRequests=[];
 
  function parseData(value){
@@ -1261,9 +1481,7 @@ window.syncTenantPortal=syncTenantPortal;
  }
 
  const labels={
-  name:"নাম",
-  phone:"মোবাইল নম্বর",
-  room:"বাসা/রুম নম্বর",
+  name:"নাম",phone:"মোবাইল নম্বর",room:"বাসা/রুম নম্বর",
   address:"ঠিকানা"
  };
 
@@ -1272,8 +1490,7 @@ window.syncTenantPortal=syncTenantPortal;
   const newData=parseData(newValue);
 
   const keys=[...new Set([
-   ...Object.keys(oldData),
-   ...Object.keys(newData)
+   ...Object.keys(oldData),...Object.keys(newData)
   ])];
 
   const changed=keys.filter(key=>
@@ -1286,11 +1503,7 @@ window.syncTenantPortal=syncTenantPortal;
   return `
    <div style="overflow-x:auto">
     <table style="width:100%;border-collapse:collapse">
-     <tr>
-      <th>তথ্য</th>
-      <th>আগের তথ্য</th>
-      <th>নতুন তথ্য</th>
-     </tr>
+     <tr><th>তথ্য</th><th>আগের তথ্য</th><th>নতুন তথ্য</th></tr>
      ${changed.map(key=>`
       <tr>
        <td>${esc(labels[key]||key)}</td>
@@ -1320,18 +1533,10 @@ window.syncTenantPortal=syncTenantPortal;
     <p><b>কারণ/বার্তা:</b><br>${esc(r.message||"কোনো কারণ লেখা হয়নি")}</p>
     <p><b>অবস্থা:</b> ${esc(r.status||"নতুন")}</p>
     ${r.reply?`<p><b>মালিকের উত্তর:</b><br>${esc(r.reply)}</p>`:""}
-
     ${pending?`
-     <button type="button"
-      data-decision-id="${id}" data-decision="approve">
-      অনুমোদন করুন
-     </button>
-     <button type="button" class="smallbtn danger"
-      data-decision-id="${id}" data-decision="reject">
-      প্রত্যাখ্যান করুন
-     </button>
+     <button type="button" data-decision-id="${id}" data-decision="approve">অনুমোদন করুন</button>
+     <button type="button" class="smallbtn danger" data-decision-id="${id}" data-decision="reject">প্রত্যাখ্যান করুন</button>
     `:`<p>এই আবেদনের সিদ্ধান্ত দেওয়া হয়েছে।</p>`}
-
     <label>ভাড়াটিয়াকে উত্তর লিখুন
      <textarea id="reply-${id}" rows="3"></textarea>
     </label>
@@ -1358,8 +1563,6 @@ window.syncTenantPortal=syncTenantPortal;
  }
 
  function switchCorrectionTab(tab){
-  currentTab=tab;
-
   if($('#newCorrectionRequests'))
    $('#newCorrectionRequests').hidden=tab!=='new';
 
@@ -1390,9 +1593,7 @@ window.syncTenantPortal=syncTenantPortal;
    });
 
    const data=await response.json();
-
-   if(!response.ok)
-    throw new Error(data.error||"আবেদন লোড করা যায়নি");
+   if(!response.ok)throw new Error(data.error||"আবেদন লোড করা যায়নি");
 
    cachedRequests=data.requests||[];
    renderRequestLists();
@@ -1427,18 +1628,13 @@ window.syncTenantPortal=syncTenantPortal;
      const result=await res.json();
      if(!res.ok)throw new Error(result.error||"সিদ্ধান্ত পাঠানো যায়নি");
 
-     alert(decision==="approve"
-      ?"আবেদন অনুমোদিত হয়েছে"
-      :"আবেদন প্রত্যাখ্যান করা হয়েছে"
-     );
-
+     alert(decision==="approve"?"আবেদন অনুমোদিত হয়েছে":"আবেদন প্রত্যাখ্যান করা হয়েছে");
      await loadRequests();
 
     }catch(error){
      alert(error.message);
      button.disabled=false;
-     button.textContent=decision==="approve"
-      ?"অনুমোদন করুন":"প্রত্যাখ্যান করুন";
+     button.textContent=decision==="approve"?"অনুমোদন করুন":"প্রত্যাখ্যান করুন";
     }
    };
   });
@@ -1477,12 +1673,9 @@ window.syncTenantPortal=syncTenantPortal;
  }
 
  $$('[data-correction-tab]').forEach(button=>{
-  button.onclick=()=>{
-   switchCorrectionTab(button.dataset.correctionTab);
-  };
+  button.onclick=()=>switchCorrectionTab(button.dataset.correctionTab);
  });
 
  if(refreshButton)refreshButton.onclick=loadRequests;
-
  switchCorrectionTab('new');
 })();
