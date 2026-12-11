@@ -2490,10 +2490,365 @@ const record = {
         <button type="button" class="secondary"
           data-cert-print="${clean(c.id)}">
           পুনরায় প্রিন্ট
+
+/* ===== সুফিয়া কমপ্লেক্স: সম্পূর্ণ প্রত্যয়ন ব্যবস্থাপনা ===== */
+(function(){
+  const $c = id => document.getElementById(id);
+
+  if(!$c('certNew')) return;
+
+  // পুরোনো ডেটা অক্ষত রেখে প্রত্যয়ন ডেটা তৈরি
+  db.certificates = Array.isArray(db.certificates)
+    ? db.certificates : [];
+  db.certificateLastMemo = db.certificateLastMemo || '';
+
+  let selectedTenantId = '';
+
+  function saveCertificates(){
+    localStorage.setItem(KEY, JSON.stringify(db));
+  }
+
+  function clean(value){
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+      '&':'&amp;',
+      '<':'&lt;',
+      '>':'&gt;',
+      '"':'&quot;',
+      "'":'&#39;'
+    }[ch]));
+  }
+
+  function digitsBn(value){
+    return String(value ?? '').replace(/\d/g,
+      n => '০১২৩৪৫৬৭৮৯'[Number(n)]);
+  }
+
+  function dateBn(value){
+    if(!value) return '';
+    const p = value.split('-');
+    if(p.length !== 3) return value;
+    return digitsBn(p[2] + '/' + p[1] + '/' + p[0]);
+  }
+
+  function fatherNameOf(t){
+    return t.fatherName || t.father || t.fathersName || '';
+  }
+
+  function memoKey(value){
+    return String(value || '').trim().toLowerCase();
+  }
+
+  function findCertificate(memo){
+    return db.certificates.find(c =>
+      memoKey(c.memo) === memoKey(memo)
+    );
+  }
+
+  function getTenant(id){
+    return db.tenants.find(t =>
+      String(t.id) === String(id)
+    ) || (typeof findTenant === 'function'
+      ? findTenant(id) : null);
+  }
+
+  function renderLastMemo(){
+    const el = $c('certLastMemo');
+    if(!el) return;
+
+    el.textContent = db.certificateLastMemo
+      ? 'সর্বশেষ ব্যবহৃত স্মারক নম্বর: ' +
+        db.certificateLastMemo
+      : 'এখনো কোনো স্মারক নম্বর ব্যবহার হয়নি';
+  }
+
+  function renderIssued(){
+    const box = $c('certIssuedList');
+    if(!box) return;
+
+    const q = bnToEn(
+      ($c('certIssuedSearch')?.value || '').trim()
+    );
+
+    const list = [...db.certificates].reverse().filter(c =>
+      !q || bnToEn(c.memo).includes(q)
+    );
+
+    if(!list.length){
+      box.innerHTML =
+        '<p class="muted">কোনো প্রত্যয়ন পাওয়া যায়নি।</p>';
+      return;
+    }
+
+    box.innerHTML = list.map(c => `
+      <div class="card" style="margin:10px 0">
+        <b>স্মারক নম্বর: ${clean(c.memo)}</b>
+        <p>তারিখ: ${dateBn(c.date)}</p>
+        <p>ভাড়াটিয়া: ${clean(c.tenantName)}</p>
+        <p>হিসাব নম্বর: ${clean(c.accountNo)}</p>
+        <button type="button"
+          data-cert-detail="${clean(c.id)}">
+          বিস্তারিত
+        </button>
+        <button type="button" class="secondary"
+          data-cert-print="${clean(c.id)}">
+          পুনরায় প্রিন্ট
         </button>
       </div>
     `).join('');
   }
+
+  function showCertTab(tab){
+    ['new','issued','verify'].forEach(name => {
+      const el = $c(
+        'cert' + name.charAt(0).toUpperCase() + name.slice(1)
+      );
+      if(el) el.hidden = name !== tab;
+    });
+
+    document.querySelectorAll('[data-cert-tab]').forEach(btn => {
+      btn.classList.toggle(
+        'active', btn.dataset.certTab === tab
+      );
+    });
+
+    if(tab === 'issued') renderIssued();
+  }
+
+  document.querySelectorAll('[data-cert-tab]').forEach(btn => {
+    btn.addEventListener('click', () =>
+      showCertTab(btn.dataset.certTab)
+    );
+  });
+
+  // ===== হিসাব নম্বর দিয়ে ভাড়াটিয়া খোঁজা =====
+
+  $c('certSearchInput').addEventListener('input', function(){
+    const q = bnToEn(this.value.trim());
+    const box = $c('certSearchResults');
+
+    selectedTenantId = '';
+    $c('certSelectedTenant').hidden = true;
+    $c('certMemoArea').hidden = true;
+
+    if(!q){
+      box.innerHTML = '';
+      return;
+    }
+
+    const matches = db.tenants
+      .filter(t => !t.archived &&
+        bnToEn(String(accountNumber(t))).includes(q))
+      .sort((a,b) =>
+        Number(accountNumber(a)) - Number(accountNumber(b))
+      );
+
+    if(!matches.length){
+      box.innerHTML =
+        '<p class="muted">কোনো ভাড়াটিয়া পাওয়া যায়নি।</p>';
+      return;
+    }
+
+    box.innerHTML = matches.map(t => `
+      <button type="button"
+        data-cert-tenant="${clean(t.id)}"
+        class="secondary"
+        style="display:block;width:100%;margin:5px 0;text-align:left">
+        হিসাব নম্বর: ${clean(bnAccount(t))}
+        — ${clean(t.name)}
+      </button>
+    `).join('');
+  });
+
+  $c('certSearchResults').addEventListener('click', function(e){
+    const btn = e.target.closest('[data-cert-tenant]');
+    if(!btn) return;
+
+    const t = getTenant(btn.dataset.certTenant);
+    if(!t) return;
+
+    selectedTenantId = t.id;
+
+    $c('certSelectedTenant').hidden = false;
+    $c('certSelectedTenant').innerHTML = `
+      <b>নির্বাচিত ভাড়াটিয়া</b>
+      <p>নাম: ${clean(t.name)}</p>
+      <p>পিতার নাম: ${clean(fatherNameOf(t))}</p>
+      <p>হিসাব নম্বর: ${clean(bnAccount(t))}</p>
+      <p>বাসা/রুম নম্বর: ${clean(room(t))}</p>
+    `;
+
+    $c('certMemoArea').hidden = false;
+    $c('certSearchInput').value = String(accountNumber(t));
+    $c('certSearchResults').innerHTML = '';
+    $c('certMemo').value = '';
+    $c('certDate').value = localToday();
+
+    renderLastMemo();
+  });
+
+  // ===== নতুন প্রত্যয়ন তৈরি =====
+
+  $c('createCertBtn').addEventListener('click', function(){
+    const t = getTenant(selectedTenantId);
+    if(!t) return alert('আগে ভাড়াটিয়া নির্বাচন করুন।');
+
+    const memo = $c('certMemo').value.trim();
+    const date = $c('certDate').value;
+
+    if(!memo) return alert('স্মারক নম্বর লিখুন।');
+    if(!date) return alert('প্রত্যয়ন প্রদানের তারিখ নির্বাচন করুন।');
+
+    if(findCertificate(memo)){
+      return alert('এই স্মারক নম্বর দিয়ে আগে প্রত্যয়ন তৈরি করা হয়েছে।');
+    }
+
+    const due = Math.max(
+      0, Number(totals(t.id).due) || 0
+    );
+
+    const dueText = due <= 0
+      ? 'প্রতিষ্ঠানের সংরক্ষিত হিসাব অনুযায়ী তাঁর ভাড়া পরিশোধিত রয়েছে এবং কোনো বকেয়া নেই।'
+      : 'প্রতিষ্ঠানের হিসাব অনুযায়ী তাঁর ' +
+        digitsBn(due.toFixed(2)) +
+        ' টাকা ভাড়া বকেয়া রয়েছে।';
+
+    const record = {
+      id: Date.now(),
+      memo: memo,
+      date: date,
+      tenantId: t.id,
+      tenantName: t.name || '',
+      fatherName: fatherNameOf(t),
+      accountNo: bnAccount(t),
+      roomNo: room(t) || '',
+      dueText: dueText,
+      status: 'বৈধ'
+    };
+
+    db.certificates.push(record);
+    db.certificateLastMemo = memo;
+
+    saveCertificates();
+    renderLastMemo();
+    renderIssued();
+
+    printCertificate(record);
+  });
+
+  // ===== প্রত্যয়নপত্র প্রিন্ট =====
+
+  function printCertificate(rec){
+    const d = dateBn(rec.date);
+
+    const qrText =
+      'স্মারক নম্বর: ' + rec.memo + '\n' +
+      'প্রত্যয়ন প্রদানের তারিখ: ' + d + '\n' +
+      'ভাড়াটিয়ার নাম: ' + rec.tenantName + '\n' +
+      'হিসাব নম্বর: ' + rec.accountNo;
+
+    const qrUrl =
+      'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=2&data=' +
+      encodeURIComponent(qrText);
+
+    const html = `
+      <div style="
+        font-family:Arial,'Noto Sans Bengali',sans-serif;
+        color:#000;
+        position:relative;
+        min-height:245mm;
+        padding:5mm;
+        box-sizing:border-box;
+      ">
+
+        <div style="text-align:center;line-height:1.5">
+          <div style="font-size:23px;font-weight:bold">
+            সুফিয়া কমপ্লেক্স
+          </div>
+          <div style="font-size:14px">
+            ধুনট, বগুড়া। মোবা: ০১৩০৯-৪৯৩০৬৯
+          </div>
+        </div>
+
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          margin-top:24px;
+          font-size:14px;
+        ">
+          <div>স্মারক নম্বর: ${clean(rec.memo)}</div>
+          <div>তারিখ: ${d}</div>
+        </div>
+
+        <h2 style="
+          text-align:center;
+          margin-top:35px;
+          margin-bottom:28px;
+          font-size:22px;
+          text-decoration:underline;
+        ">
+          প্রত্যয়নপত্র
+        </h2>
+
+        <div style="
+          font-size:17px;
+          line-height:2.1;
+          text-align:justify;
+        ">
+          <p style="text-indent:35px">
+            এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, জনাব
+            <b>${clean(rec.tenantName)}</b>,
+            পিতা: <b>${clean(rec.fatherName)}</b>,
+            হিসাব নম্বর: <b>${clean(rec.accountNo)}</b>,
+            সুফিয়া কমপ্লেক্সের একজন নিবন্ধিত ভাড়াটিয়া।
+            তিনি <b>${clean(rec.roomNo)}</b> নম্বর বাসা/দোকানে
+            ভাড়াটিয়া হিসেবে বসবাস/ব্যবসা পরিচালনা করছেন।
+          </p>
+
+          <p style="text-indent:35px">
+            ${clean(rec.dueText || '')}
+          </p>
+
+          <p style="text-indent:35px">
+            আমি তাঁর সার্বিক মঙ্গল ও উন্নতি কামনা করছি।
+          </p>
+        </div>
+
+        <div style="margin-top:25px;text-align:center">
+          <img src="${qrUrl}" alt="QR Code"
+            style="width:28mm;height:28mm;object-fit:contain">
+          <div style="font-size:11px;margin-top:3px">
+            প্রত্যয়নপত্রের তথ্যের জন্য QR কোড স্ক্যান করুন
+          </div>
+        </div>
+
+        <div style="
+          position:absolute;
+          right:8mm;
+          bottom:12mm;
+          text-align:center;
+          width:55mm;
+        ">
+          <div style="
+            border-top:1px solid #000;
+            padding-top:6px;
+            font-size:15px;
+          ">কর্তৃপক্ষ</div>
+        </div>
+
+      </div>
+    `;
+
+    printHTML(`
+      <style>
+        @page{size:A4;margin:12mm}
+        body{color:#000!important}
+        *{color:#000!important;box-shadow:none!important}
+      </style>
+      ${html}
+    `);
+  }
+
+  // ===== প্রদানকৃত প্রত্যয়ন: বিস্তারিত ও পুনরায় প্রিন্ট =====
 
   $c('certIssuedSearch').addEventListener('input', renderIssued);
 
@@ -2503,7 +2858,8 @@ const record = {
 
     if(detailBtn){
       const c = db.certificates.find(x =>
-        String(x.id) === detailBtn.dataset.certDetail);
+        String(x.id) === detailBtn.dataset.certDetail
+      );
       if(!c) return;
 
       $c('certIssuedDetails').innerHTML = `
@@ -2512,10 +2868,13 @@ const record = {
           <p>স্মারক নম্বর: ${clean(c.memo)}</p>
           <p>প্রত্যয়ন প্রদানের তারিখ: ${dateBn(c.date)}</p>
           <p>ভাড়াটিয়ার নাম: ${clean(c.tenantName)}</p>
+          <p>পিতার নাম: ${clean(c.fatherName)}</p>
           <p>হিসাব নম্বর: ${clean(c.accountNo)}</p>
           <p>বাসা/রুম নম্বর: ${clean(c.roomNo)}</p>
+          <p>${clean(c.dueText || '')}</p>
           <p>প্রত্যয়নের অবস্থা: <b>বৈধ</b></p>
-          <button type="button" data-detail-print="${clean(c.id)}">
+          <button type="button"
+            data-detail-print="${clean(c.id)}">
             প্রিন্ট করুন
           </button>
         </div>
@@ -2524,7 +2883,8 @@ const record = {
 
     if(printBtn){
       const c = db.certificates.find(x =>
-        String(x.id) === printBtn.dataset.certPrint);
+        String(x.id) === printBtn.dataset.certPrint
+      );
       if(c) printCertificate(c);
     }
   });
@@ -2534,11 +2894,13 @@ const record = {
     if(!btn) return;
 
     const c = db.certificates.find(x =>
-      String(x.id) === btn.dataset.detailPrint);
+      String(x.id) === btn.dataset.detailPrint
+    );
     if(c) printCertificate(c);
   });
 
-  // স্মারক নম্বর দিয়ে প্রত্যয়ন যাচাই
+  // ===== স্মারক নম্বর দিয়ে প্রত্যয়ন যাচাই =====
+
   function verifyCertificate(){
     const memo = $c('certVerifyMemo').value.trim();
     const result = $c('certVerifyResult');
@@ -2551,8 +2913,11 @@ const record = {
     const c = findCertificate(memo);
 
     if(!c){
-      result.innerHTML =
-        '<div class="card"><b>কোনো প্রত্যয়ন পাওয়া যায়নি।</b></div>';
+      result.innerHTML = `
+        <div class="card">
+          <b>কোনো প্রত্যয়ন পাওয়া যায়নি।</b>
+        </div>
+      `;
       return;
     }
 
@@ -2569,7 +2934,9 @@ const record = {
     `;
   }
 
-  $c('certVerifyBtn').addEventListener('click', verifyCertificate);
+  $c('certVerifyBtn').addEventListener(
+    'click', verifyCertificate
+  );
 
   $c('certVerifyMemo').addEventListener('keydown', function(e){
     if(e.key === 'Enter'){
