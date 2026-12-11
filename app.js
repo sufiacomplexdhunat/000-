@@ -2383,18 +2383,18 @@ mm}
         <!-- প্রতিষ্ঠানের নাম ও ঠিকানা -->
         <div style="
   text-align:center;
-  line-height:1.6;
+  line-height:1.4;
   padding-top:5mm;
 ">
   <div style="
-    font-size:36px;
+    font-size:38px;
     font-weight:bold;
     margin-bottom:2px;
   ">
     সুফিয়া কমপ্লেক্স
   </div>
 
-  <div style="font-size:16px">
+  <div style="font-size:16.5px">
     ধুনট, বগুড়া। মোবা: ০১৩০৯-৪৯৩০৬৯
   </div>
 
@@ -2406,7 +2406,7 @@ mm}
         <!-- পুরো পৃষ্ঠার প্রস্থজুড়ে দাগ -->
         <div style="
           width:100%;
-          border-top:1.5px solid #000;
+          border-top:1.8px solid #000;
           margin-top:10px;
         "></div>
 
@@ -2459,7 +2459,7 @@ mm}
         <div style="
           position:absolute;
           left:5mm;
-          bottom:18mm;
+          bottom:22mm;
           width:48mm;
           text-align:center;
         ">
@@ -2480,7 +2480,7 @@ mm}
         <div style="
           position:absolute;
           right:5mm;
-          bottom:18mm;
+          bottom:22mm;
           text-align:center;
           width:55mm;
         ">
