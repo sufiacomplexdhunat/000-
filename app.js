@@ -2382,6 +2382,8 @@ window.syncTenantPortal=syncTenantPortal;
 
         <div style="text-align:center;line-height:1.9">
           <div style="font-size:25;font-weight:bold">
+           
+            
             সুফিয়া কমপ্লেক্স
           </div>
           <div style="font-size:14px">
@@ -2396,6 +2398,7 @@ window.syncTenantPortal=syncTenantPortal;
           margin-top:24px;
           font-size:14px;
         ">
+
         
           <div>স্মারক নম্বর: ${clean(memoText)}</div>
           <div>তারিখ: ${clean(d)}</div>
@@ -2408,6 +2411,7 @@ window.syncTenantPortal=syncTenantPortal;
           font-size:22px;
           text-decoration:underline;
         ">
+
 
         
           প্রত্যয়নপত্র
@@ -2425,8 +2429,7 @@ window.syncTenantPortal=syncTenantPortal;
             হিসাব নম্বর: <b>${clean(accountText || '—')}</b>,
             সুফিয়া কমপ্লেক্সের একজন নিয়মিত ভাড়াটিয়া।
             তিনি <b>${clean(rec.roomNo || '—')}</b> নম্বর বাসা/দোকানে
-           তিনি ভাড়াটিয়া হিসেবে বসবাস/ব্যবসা পরিচালনা করছেন।
-          </p> <p style="text-indent:35px"> ${clean(rec.dueText || '')}
+           ভাড়াটিয়া হিসেবে বসবাস/ব্যবসা পরিচালনা করছেন।</p><p style="text-indent:35px"> ${clean(rec.dueText || '')}
           </p>
 
           <p style="text-indent:35px">
