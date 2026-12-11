@@ -2133,7 +2133,7 @@ window.syncTenantPortal=syncTenantPortal;
       '"':'&quot;',
       "'":'&#39;'
     }[ch]));
-  }
+mm}
 
   function digitsBn(value){
     return String(value ?? '').replace(/\d/g,
@@ -2382,22 +2382,26 @@ window.syncTenantPortal=syncTenantPortal;
 
         <!-- প্রতিষ্ঠানের নাম ও ঠিকানা -->
         <div style="
-          text-align:center;
-          line-height:1.8;
-          padding-top:8mm;
-        ">
-          <div style="
-            font-size:30px;
-            font-weight:bold;
-            margin-bottom:3px;
-          ">
-            সুফিয়া কমপ্লেক্স
-          </div>
+  text-align:center;
+  line-height:1.8;
+  padding-top:5mm;
+">
+  <div style="
+    font-size:34px;
+    font-weight:bold;
+    margin-bottom:3px;
+  ">
+    সুফিয়া কমপ্লেক্স
+  </div>
 
-          <div style="font-size:15px">
-            ধুনট, বগুড়া। মোবাইল: ০১৩০৯-৪৯৩০৬৯
-          </div>
-        </div>
+  <div style="font-size:15px">
+    ধুনট, বগুড়া। মোবা: ০১৩০৯-৪৯৩০৬৯
+  </div>
+
+  <div style="font-size:13">
+    ই-মেইল: sufiacomplexdhunat@gmail.com
+  </div>
+</div>
 
         <!-- পুরো পৃষ্ঠার প্রস্থজুড়ে দাগ -->
         <div style="
@@ -2455,7 +2459,7 @@ window.syncTenantPortal=syncTenantPortal;
         <div style="
           position:absolute;
           left:5mm;
-          bottom:5mm;
+          bottom:12mm;
           width:48mm;
           text-align:center;
         ">
