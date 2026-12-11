@@ -62,32 +62,41 @@
 <section id="tenantRegisters" class="page" hidden>
   <h2>ভাড়াটিয়া রেজিস্টার</h2>
 
-  <div class="card">
-    <div class="row">
+  <div id="registerChoices" class="stats">
+    <div class="card">
       <h3>দোকান ভাড়া রেজিস্টার</h3>
-      <button type="button" onclick="openRegisterForm('shop')">
-        + নতুন ভাড়াটিয়া যোগ
+      <p class="muted">হিসাব নম্বর ০১ থেকে ৫০</p>
+      <button type="button" onclick="showRegister('shop')">
+        দোকান রেজিস্টার খুলুন
       </button>
     </div>
-    <p class="muted">হিসাব নম্বর ০১ থেকে ৫০</p>
-    <div id="shopRegisterList"></div>
-    <button type="button" class="secondary" onclick="printRegister('shop')">
-      দোকান রেজিস্টার প্রিন্ট
-    </button>
+
+    <div class="card">
+      <h3>বাসা ভাড়া রেজিস্টার</h3>
+      <p class="muted">হিসাব নম্বর ৫১ থেকে ১০০</p>
+      <button type="button" onclick="showRegister('house')">
+        বাসা রেজিস্টার খুলুন
+      </button>
+    </div>
   </div>
 
-  <div class="card">
+  <div id="registerView" hidden>
     <div class="row">
-      <h3>বাসা ভাড়া রেজিস্টার</h3>
-      <button type="button" onclick="openRegisterForm('house')">
+      <h3 id="registerHeading">ভাড়াটিয়া রেজিস্টার</h3>
+      <button type="button" onclick="openRegisterForm(window.currentRegisterType)">
         + নতুন ভাড়াটিয়া যোগ
       </button>
     </div>
-    <p class="muted">হিসাব নম্বর ৫১ থেকে ১০০</p>
-    <div id="houseRegisterList"></div>
-    <button type="button" class="secondary" onclick="printRegister('house')">
-      বাসা রেজিস্টার প্রিন্ট
-    </button>
+
+    <button type="button" class="secondary"
+      onclick="backToRegisterChoices()">← রেজিস্টার নির্বাচন</button>
+
+    <label>
+      <input id="registerSearch" placeholder="হিসাব নম্বর দিয়ে খুঁজুন">
+    </label>
+
+    <div id="shopRegisterList" hidden></div>
+    <div id="houseRegisterList" hidden></div>
   </div>
 </section>
 
@@ -109,10 +118,6 @@
 
       <label>পিতার নাম
         <input id="fatherName">
-      </label>
-
-      <label>সাং
-        <input id="village">
       </label>
 
       <label>মোবাইল
@@ -280,6 +285,6 @@
   ভাড়াটিয়া পোর্টালে তথ্য পাঠান
 </button>
 
-<script src="./app.js?v=16"></script>
+<script src="./app.js?v=17"></script>
 </body>
 </html>
