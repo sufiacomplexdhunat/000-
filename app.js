@@ -2153,11 +2153,11 @@ window.syncTenantPortal=syncTenantPortal;
     draw(resolved, resolvedList);
   }
 
+  
   /* ট্যাব পরিবর্তন */
   function showCorrectionTab(tab, shouldLoad = true){
 
-    const value =
-      String(tab || '').trim().toLowerCase();
+    const value = String(tab || '').trim().toLowerCase();
 
     const isNew = [
       'new',
@@ -2166,34 +2166,29 @@ window.syncTenantPortal=syncTenantPortal;
       'নতুন আবেদন'
     ].includes(value);
 
-    if (newList) {
-      newList.hidden = !isNew;
+    const newPanel =
+      page.querySelector('#newCorrectionRequests');
+
+    const resolvedPanel =
+      page.querySelector('#resolvedCorrectionRequests');
+
+    if (newPanel) {
+      newPanel.hidden = !isNew;
     }
 
-    if (resolvedList) {
-      resolvedList.hidden = isNew;
+    if (resolvedPanel) {
+      resolvedPanel.hidden = isNew;
     }
 
     tabButtons.forEach(btn => {
 
       const buttonValue =
         String(btn.dataset.correctionTab || '')
-        .trim()
-        .toLowerCase();
+          .trim().toLowerCase();
 
       const active = isNew
-        ? [
-            'new',
-            'pending',
-            'নতুন',
-            'নতুন আবেদন'
-          ].includes(buttonValue)
-        : [
-            'resolved',
-            'done',
-            'নিষ্পত্তিকৃত',
-            'নিষ্পত্তিকৃত আবেদন'
-          ].includes(buttonValue);
+        ? ['new', 'pending', 'নতুন', 'নতুন আবেদন'].includes(buttonValue)
+        : ['resolved', 'done', 'নিষ্পত্তিকৃত', 'নিষ্পত্তিকৃত আবেদন'].includes(buttonValue);
 
       btn.classList.toggle('active', active);
 
@@ -2209,6 +2204,7 @@ window.syncTenantPortal=syncTenantPortal;
     }
   }
 
+  
   /* ট্যাব বাটন */
   tabButtons.forEach(btn => {
 
