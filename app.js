@@ -1865,7 +1865,7 @@ async function syncTenantPortal(){
 
 window.syncTenantPortal=syncTenantPortal;
 
-/* ===== সংশোধনের আবেদন ===== */
+/* ===== সংশোধনের আবেদন ব্যবস্থাপনা ===== */
 (function(){
  const PORTAL="https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
  let adminKey="";
@@ -1878,6 +1878,26 @@ window.syncTenantPortal=syncTenantPortal;
  const refreshButton=$('#refreshCorrectionRequests');
 
  let cachedRequests=[];
+ let searchText='';
+
+ // সার্চ বক্স না থাকলে তৈরি হবে
+ let searchBox=$('#correctionRequestSearch');
+
+ if(!searchBox){
+  const wrap=document.createElement('div');
+  wrap.className='card';
+  wrap.innerHTML=`
+   <label>
+    আবেদন নম্বর অথবা হিসাব নম্বর দিয়ে খুঁজুন
+    <input id="correctionRequestSearch"
+     type="search"
+     placeholder="যেমন: ০০১ অথবা ০১">
+   </label>
+  `;
+
+  page.insertBefore(wrap,page.firstChild);
+  searchBox=$('#correctionRequestSearch');
+ }
 
  function parseData(value){
   if(!value)return {};
@@ -1914,7 +1934,11 @@ window.syncTenantPortal=syncTenantPortal;
   return `
    <div style="overflow-x:auto">
     <table style="width:100%;border-collapse:collapse">
-     <tr><th>তথ্য</th><th>আগের তথ্য</th><th>নতুন তথ্য</th></tr>
+     <tr>
+      <th>তথ্য</th>
+      <th>আগের তথ্য</th>
+      <th>নতুন তথ্য</th>
+     </tr>
      ${changed.map(key=>`
       <tr>
        <td>${esc(labels[key]||key)}</td>
@@ -1932,42 +1956,86 @@ window.syncTenantPortal=syncTenantPortal;
    (!r.decision&&(!r.status||r.status==="নতুন"));
  }
 
+ function matchesSearch(r){
+  if(!searchText)return true;
+
+  const application=bnToEn(String(r.application_no||''));
+  const account=bnToEn(String(r.account_no||''));
+
+  return application.includes(searchText)||
+   account.includes(searchText);
+ }
+
  function renderRequestCard(r,pending){
   const id=Number(r.id);
 
   return `
-   <div class="card">
-    <h3>হিসাব নম্বর: ${esc(r.account_no||"")}</h3>
-    <p><b>আবেদনের তারিখ:</b> ${esc(r.created_at||"")}</p>
+   <div class="card" style="margin:10px 0">
+    <h3>আবেদন নম্বর: ${esc(r.application_no||"—")}</h3>
+    <p><b>হিসাব নম্বর:</b> ${esc(r.account_no||"—")}</p>
+    <p><b>বিষয়:</b> ${esc(r.subject||"তথ্য সংশোধন")}</p>
+    <p><b>আবেদনের তারিখ:</b> ${esc(r.created_at||"—")}</p>
+
+    <hr>
+
     <p><b>পরিবর্তনের বিবরণ:</b></p>
     ${showChanges(r.old_data,r.new_data)}
-    <p><b>কারণ/বার্তা:</b><br>${esc(r.message||"কোনো কারণ লেখা হয়নি")}</p>
+
+    <p><b>কারণ/বার্তা:</b><br>
+     ${esc(r.message||"কোনো কারণ লেখা হয়নি")}
+    </p>
+
     <p><b>অবস্থা:</b> ${esc(r.status||"নতুন")}</p>
-    ${r.reply?`<p><b>মালিকের উত্তর:</b><br>${esc(r.reply)}</p>`:""}
+
+    ${r.reply?`
+     <p><b>মালিকের উত্তর:</b><br>${esc(r.reply)}</p>
+    `:""}
+
     ${pending?`
-     <button type="button" data-decision-id="${id}" data-decision="approve">অনুমোদন করুন</button>
-     <button type="button" class="smallbtn danger" data-decision-id="${id}" data-decision="reject">প্রত্যাখ্যান করুন</button>
+     <button type="button"
+      data-decision-id="${id}"
+      data-decision="approve">
+      অনুমোদন করুন
+     </button>
+
+     <button type="button"
+      class="smallbtn danger"
+      data-decision-id="${id}"
+      data-decision="reject">
+      প্রত্যাখ্যান করুন
+     </button>
     `:`<p>এই আবেদনের সিদ্ধান্ত দেওয়া হয়েছে।</p>`}
+
     <label>ভাড়াটিয়াকে উত্তর লিখুন
-     <textarea id="reply-${id}" rows="3"></textarea>
+     <textarea id="reply-${id}" rows="3"
+      placeholder="উত্তর লিখুন"></textarea>
     </label>
-    <button type="button" data-reply-id="${id}">উত্তর পাঠান</button>
+
+    <button type="button" data-reply-id="${id}">
+     উত্তর পাঠান
+    </button>
    </div>
   `;
  }
 
  function renderRequestLists(){
-  let pending=cachedRequests.filter(isPending);
-  let resolved=cachedRequests.filter(r=>!isPending(r));
+  const filtered=cachedRequests.filter(matchesSearch);
+
+  const pending=filtered.filter(isPending);
+  const resolved=filtered.filter(r=>!isPending(r));
 
   if(newList){
-   newList.innerHTML=pending.map(r=>renderRequestCard(r,true)).join('')||
-    '<p>নতুন কোনো আবেদন নেই।</p>';
+   newList.innerHTML=pending.map(r=>
+    renderRequestCard(r,true)
+   ).join('')||
+    '<p>কোনো নতুন আবেদন পাওয়া যায়নি।</p>';
   }
 
   if(resolvedList){
-   resolvedList.innerHTML=resolved.map(r=>renderRequestCard(r,false)).join('')||
-    '<p>নিষ্পত্তিকৃত কোনো আবেদন নেই।</p>';
+   resolvedList.innerHTML=resolved.map(r=>
+    renderRequestCard(r,false)
+   ).join('')||
+    '<p>কোনো নিষ্পত্তিকৃত আবেদন পাওয়া যায়নি।</p>';
   }
 
   bindRequestActions();
@@ -1981,7 +2049,10 @@ window.syncTenantPortal=syncTenantPortal;
    $('#resolvedCorrectionRequests').hidden=tab!=='resolved';
 
   $$('[data-correction-tab]').forEach(b=>{
-   b.classList.toggle('active',b.dataset.correctionTab===tab);
+   b.classList.toggle(
+    'active',
+    b.dataset.correctionTab===tab
+   );
   });
  }
 
@@ -1990,7 +2061,8 @@ window.syncTenantPortal=syncTenantPortal;
    adminKey=prompt("গোপন ADMIN_KEY লিখুন:");
 
    if(!adminKey){
-    if(newList)newList.textContent="ADMIN_KEY ছাড়া আবেদন দেখা যাবে না।";
+    if(newList)
+     newList.textContent="ADMIN_KEY ছাড়া আবেদন দেখা যাবে না।";
     return;
    }
   }
@@ -2013,7 +2085,8 @@ window.syncTenantPortal=syncTenantPortal;
    renderRequestLists();
 
   }catch(error){
-   if(newList)newList.textContent=error.message;
+   if(newList)
+    newList.textContent=error.message;
   }
  }
 
@@ -2024,7 +2097,7 @@ window.syncTenantPortal=syncTenantPortal;
     const decision=button.dataset.decision;
 
     const message=decision==="approve"
-     ?"এই সংশোধন অনুমোদন করবেন? ভাড়াটিয়ার প্রোফাইলের তথ্য পরিবর্তন হবে।"
+     ?"এই সংশোধন অনুমোদন করবেন? ভাড়াটিয়ার তথ্য পরিবর্তন হবে।"
      :"এই আবেদন প্রত্যাখ্যান করবেন?";
 
     if(!confirm(message))return;
@@ -2045,8 +2118,8 @@ window.syncTenantPortal=syncTenantPortal;
       throw new Error(result.error||"সিদ্ধান্ত পাঠানো যায়নি");
 
      alert(decision==="approve"
-      ?"আবেদন অনুমোদিত হয়েছে"
-      :"আবেদন প্রত্যাখ্যান করা হয়েছে"
+      ?"আবেদন অনুমোদিত হয়েছে।"
+      :"আবেদন প্রত্যাখ্যান করা হয়েছে।"
      );
 
      await loadRequests();
@@ -2068,7 +2141,7 @@ window.syncTenantPortal=syncTenantPortal;
     const input=$('#reply-'+id);
     const reply=input?.value.trim();
 
-    if(!reply)return alert("উত্তর লিখুন");
+    if(!reply)return alert("উত্তর লিখুন।");
 
     button.disabled=true;
     button.textContent="পাঠানো হচ্ছে...";
@@ -2085,8 +2158,7 @@ window.syncTenantPortal=syncTenantPortal;
      if(!res.ok)
       throw new Error(result.error||"উত্তর পাঠানো যায়নি");
 
-     alert("উত্তর পাঠানো হয়েছে");
-
+     alert("উত্তর পাঠানো হয়েছে।");
      await loadRequests();
 
     }catch(error){
@@ -2099,14 +2171,30 @@ window.syncTenantPortal=syncTenantPortal;
   });
  }
 
+ if(searchBox){
+  searchBox.addEventListener('input',()=>{
+   searchText=bnToEn(searchBox.value.trim());
+   renderRequestLists();
+  });
+ }
+
  $$('[data-correction-tab]').forEach(button=>{
-  button.onclick=()=>switchCorrectionTab(button.dataset.correctionTab);
+  button.onclick=()=>{
+   switchCorrectionTab(button.dataset.correctionTab);
+  };
  });
 
- if(refreshButton)refreshButton.onclick=loadRequests;
+ if(refreshButton)
+  refreshButton.onclick=loadRequests;
 
  switchCorrectionTab('new');
 })();
+
+
+
+ 
+
+
 
 /* ===== সুফিয়া কমপ্লেক্স: সম্পূর্ণ প্রত্যয়ন ব্যবস্থাপনা ===== */
 (function(){
