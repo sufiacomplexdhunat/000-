@@ -2011,35 +2011,44 @@ window.syncTenantPortal=syncTenantPortal;
  }
 
  // মূল তালিকা: শুধু ৩টি তথ্য
- function renderRequestRow(r){
-  return `
-   <div class="card" style="
-    display:grid;
-    grid-template-columns:1fr 1fr auto;
-    gap:8px;
-    align-items:center;
-    margin:8px 0;
-    padding:12px;
-   ">
-    <div>
-     <small>আবেদন নম্বর</small>
-     <div><b>${esc(r.application_no||"—")}</b></div>
-    </div>
-
-    <div>
-     <small>হিসাব নম্বর</small>
-     <div><b>${esc(r.account_no||"—")}</b></div>
-    </div>
-
-    <div>
-     <button type="button"
-      data-detail-id="${esc(r.id)}">
-      বিস্তারিত
-     </button>
-    </div>
+ 
+function renderRequestRow(r){
+ return `
+  <div class="card" style="
+   display:flex;
+   flex-wrap:nowrap;
+   align-items:center;
+   justify-content:space-between;
+   gap:5px;
+   margin:6px 0;
+   padding:9px 7px;
+   white-space:nowrap;
+   font-size:12px;
+  ">
+   <div style="flex:1;min-width:0">
+    <small style="font-size:10px">আবেদন নম্বর</small>
+    <div><b>${esc(r.application_no||"—")}</b></div>
    </div>
-  `;
- }
+
+   <div style="flex:1;min-width:0">
+    <small style="font-size:10px">হিসাব নম্বর</small>
+    <div><b>${esc(r.account_no||"—")}</b></div>
+   </div>
+
+   <div style="flex:0 0 auto">
+    <button type="button"
+     data-detail-id="${esc(r.id)}"
+     style="
+      padding:6px 9px;
+      font-size:11px;
+      white-space:nowrap;
+     ">
+     বিস্তারিত
+    </button>
+   </div>
+  </div>
+ `;
+}
 
  function renderRequestLists(){
   const filtered=cachedRequests.filter(matchesSearch);
