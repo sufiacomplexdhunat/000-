@@ -1910,7 +1910,191 @@ window.syncTenantPortal=syncTenantPortal;
     if (isNaN(d.getTime())) return value;
     return d.toLocaleDateString('bn-BD');
   }
+  function ensureSearchBox(){
+    let input = document.querySelector('#correctionRequestSearch');
 
+    if (!input) {
+      input = document.createElement('input');
+      input.id = 'correctionRequestSearch';
+      input.type = 'search';
+      input.placeholder = 'আবেদন নম্বর অথবা হিসাব নম্বর দিয়ে খুঁজুন';
+      input.style.cssText =
+        'width:100%;padding:12px;margin:10px 0;border:1px solid #ccc;border-radius:8px;';
+
+      page.insertBefore(input, page.firstChild);
+    }
+
+    input.addEventListener('input', function(){
+      searchText = bnToEn(this.value).trim().toLowerCase();
+      renderRequests();
+    });
+  }
+
+  function matchesSearch(r){
+    if (!searchText) return true;
+
+    const applicationNo = bnToEn(r.application_no || '').toLowerCase();
+    const accountNo = bnToEn(r.account_no || '').toLowerCase();
+
+    return applicationNo.includes(searchText) ||
+           accountNo.includes(searchText);
+  }
+
+  function renderRequests(){
+    const pending = cachedRequests.filter(r =>
+      r.status === 'pending' || r.status === 'নতুন' ||
+      r.status === 'অপেক্ষমাণ'
+    );
+
+    const resolved = cachedRequests.filter(r =>
+      !pending.includes(r)
+    );
+
+    const draw = (items, target) => {
+      if (!target) return;
+
+      const filtered = items.filter(matchesSearch);
+
+      if (!filtered.length) {
+        target.innerHTML = '<p>কোনো আবেদন পাওয়া যায়নি।</p>';
+        return;
+      }
+
+      target.innerHTML = filtered.map(r => `
+        <div style="border:1px solid #ddd;border-radius:10px;padding:12px;margin:10px 0;">
+          <p><b>আবেদন নম্বর:</b> ${escapeHTML(r.application_no || '—')}</p>
+          <p><b>হিসাব নম্বর:</b> ${escapeHTML(r.account_no || '—')}</p>
+          <p><b>বিষয়:</b> ${escapeHTML(r.subject || '—')}</p>
+          <p><b>তারিখ:</b> ${escapeHTML(formatDate(r.created_at))}</p>
+          <p><b>আবেদন:</b> ${escapeHTML(r.message || '—')}</p>
+          <p><b>অবস্থা:</b> ${escapeHTML(r.status || '—')}</p>
+          ${r.reply ? `<p><b>মালিকের উত্তর:</b> ${escapeHTML(r.reply)}</p>` : ''}
+          ${r.old_data ? `<p><b>পুরোনো তথ্য:</b> ${escapeHTML(typeof r.old_data === 'string' ? r.old_data : JSON.stringify(r.old_data))}</p>` : ''}
+          ${r.new_data ? `<p><b>নতুন তথ্য:</b> ${escapeHTML(typeof r.new_data === 'string' ? r.new_data : JSON.stringify(r.new_data))}</p>` : ''}
+          ${pending.includes(r) ? `
+            <button type="button" data-decision="approve" data-id="${Number(r.id)}">অনুমোদন</button>
+            <button type="button" data-decision="reject" data-id="${Number(r.id)}">প্রত্যাখ্যান</button>
+          ` : ''}
+          <div style="margin-top:10px;">
+            <input type="text" data-reply="${Number(r.id)}" placeholder="ভাড়াটিয়াকে উত্তর লিখুন" style="width:100%;padding:9px;">
+            <button type="button" data-send-reply="${Number(r.id)}">উত্তর পাঠান</button>
+          </div>
+        </div>
+      `).join('');
+    };
+
+    draw(pending, newList);
+    draw(resolved, resolvedList);
+  }
+   async function loadRequests(){
+    if (!newList || !resolvedList) return;
+
+    const key = getAdminKey();
+    if (!key) {
+      alert('অ্যাডমিন কী দেওয়া হয়নি।');
+      return;
+    }
+
+    newList.innerHTML = '<p>আবেদন লোড হচ্ছে...</p>';
+
+    try {
+      const response = await fetch(PORTAL + '/api/admin/requests', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({adminKey:key})
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'আবেদন লোড করা যায়নি।');
+      }
+
+      cachedRequests = Array.isArray(data)
+        ? data
+        : (data.requests || []);
+
+      renderRequests();
+
+    } catch(error) {
+      newList.innerHTML =
+        '<p>সমস্যা: ' + escapeHTML(error.message) + '</p>';
+    }
+  }
+
+  page.addEventListener('click', async function(event){
+    const decisionButton = event.target.closest('[data-decision]');
+    const replyButton = event.target.closest('[data-send-reply]');
+
+    if (decisionButton) {
+      const id = Number(decisionButton.dataset.id);
+      const decision = decisionButton.dataset.decision;
+
+      if (!confirm('আপনি কি এই সিদ্ধান্ত দিতে চান?')) return;
+
+      try {
+        const response = await fetch(PORTAL + '/api/admin/decision', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            adminKey:getAdminKey(),
+            id,
+            decision
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'সিদ্ধান্ত পাঠানো যায়নি।');
+
+        alert('সিদ্ধান্ত পাঠানো হয়েছে।');
+        loadRequests();
+
+      } catch(error) {
+        alert(error.message);
+      }
+    }
+
+    if (replyButton) {
+      const id = Number(replyButton.dataset.sendReply);
+      const input = page.querySelector('[data-reply="' + id + '"]');
+      const reply = input ? input.value.trim() : '';
+
+      if (!reply) {
+        alert('উত্তর লিখুন।');
+        return;
+      }
+
+      try {
+        const response = await fetch(PORTAL + '/api/admin/reply', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            adminKey:getAdminKey(),
+            id,
+            reply
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'উত্তর পাঠানো যায়নি।');
+
+        alert('উত্তর পাঠানো হয়েছে।');
+        loadRequests();
+
+      } catch(error) {
+        alert(error.message);
+      }
+    }
+  });
+
+  if (refreshButton) {
+    refreshButton.addEventListener('click', loadRequests);
+  }
+
+  ensureSearchBox();
+  loadRequests();
+
+})();
 /* ===== সুফিয়া কমপ্লেক্স: সম্পূর্ণ প্রত্যয়ন ব্যবস্থাপনা ===== */
 (function(){
   const $c = id => document.getElementById(id);
