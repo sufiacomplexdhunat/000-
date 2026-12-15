@@ -1303,6 +1303,7 @@ function receiptMarkup(p,copy){
      <p>মাস: ${esc(monthLabel)} | বিবরণ: ${esc(p.type)}</p>
      <p>আদায়কৃত টাকা: <b>${money(p.amount)}</b></p>
      <p>কথায়: <b>${amountInBanglaWords(p.amount)} টাকা মাত্র</b></p>
+     
      <p>গ্রহণকারীর স্বাক্ষর: __________________</p>
     </div>
     <img class="receipt-qr" src="${qrUrl}" alt="রসিদ যাচাই QR কোড">
@@ -1868,6 +1869,7 @@ window.syncTenantPortal=syncTenantPortal;
 
 
 
+
 /* ===== সংশোধনের আবেদন ব্যবস্থাপনা ===== */
 (function () {
   const PORTAL = "https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
@@ -1883,12 +1885,13 @@ window.syncTenantPortal=syncTenantPortal;
   let cachedRequests = [];
   let adminKey = "";
   let loading = false;
+  let searchText = "";
 
-  const $ = (s, root = document) => root.querySelector(s);
+  const bnDigits = "০১২৩৪৫৬৭৮৯";
 
   function digits(value) {
     return String(value ?? "").replace(/[০-৯]/g, d =>
-      "০১২৩৪৫৬৭৮৯".indexOf(d)
+      String(bnDigits.indexOf(d))
     );
   }
 
@@ -1902,32 +1905,27 @@ window.syncTenantPortal=syncTenantPortal;
     })[ch]);
   }
 
+  function applicationNo(r) {
+    const value = r.application_no ?? r.applicationNo ?? r.id ?? "";
+    return digits(value).padStart(3, "0");
+  }
+
+  function accountNo(r) {
+    return r.account_no ?? r.accountNo ?? "—";
+  }
+
+  function getId(r) {
+    return r.id ?? r.request_id ?? "";
+  }
+
   function getAdminKey() {
     if (adminKey) return adminKey;
 
-    adminKey = prompt("অ্যাডমিন কী লিখুন:");
-    if (!adminKey) {
-      adminKey = "";
-      return "";
-    }
-    return adminKey.trim();
-  }
+    const key = prompt("অ্যাডমিন কী লিখুন:");
+    if (!key || !key.trim()) return "";
 
-  function formatApplicationNo(value) {
-    const n = digits(value);
-    return n ? n.padStart(3, "0") : "—";
-  }
-
-  function formatDate(value) {
-    if (!value) return "—";
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return safe(value);
-
-    return d.toLocaleDateString("bn-BD", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric"
-    });
+    adminKey = key.trim();
+    return adminKey;
   }
 
   function parseData(value) {
@@ -1939,6 +1937,19 @@ window.syncTenantPortal=syncTenantPortal;
     } catch {
       return {};
     }
+  }
+
+  function formatDate(value) {
+    if (!value) return "—";
+
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return safe(value);
+
+    return d.toLocaleDateString("bn-BD", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric"
+    });
   }
 
   function fieldLabel(key) {
@@ -1968,24 +1979,31 @@ window.syncTenantPortal=syncTenantPortal;
     return safe(value);
   }
 
+  /* Worker-এর decision ফিল্ডকে অগ্রাধিকার */
   function isPending(r) {
-    const status = String(
-      r.status ?? r.decision ?? ""
-    ).trim().toLowerCase();
+    const decision = String(r.decision ?? "").trim().toLowerCase();
+
+    if (decision === "pending") return true;
+    if (decision === "approved" || decision === "rejected") return false;
+
+    const status = String(r.status ?? "").trim().toLowerCase();
 
     return [
-      "pending",
-      "new",
       "নতুন",
       "নতুন আবেদন",
       "অপেক্ষমাণ",
-      "অপেক্ষমান"
+      "অপেক্ষমান",
+      "উত্তর দেওয়া হয়েছে"
     ].includes(status);
   }
 
-  function getRequestId(r) {
-    return r.id ?? r.request_id ?? r.application_id ?? "";
-  }
+  const cellStyle = `
+    border:1px solid #cbd5e1;
+    padding:7px 9px;
+    text-align:left;
+    white-space:nowrap;
+    vertical-align:middle;
+  `;
 
   function correctionTable(r) {
     const oldData = parseData(r.old_data ?? r.oldData);
@@ -1999,7 +2017,7 @@ window.syncTenantPortal=syncTenantPortal;
     );
 
     if (!keys.length) {
-      return `<p style="padding:10px;color:#64748b">কোনো পরিবর্তনের তথ্য পাওয়া যায়নি।</p>`;
+      return `<p style="padding:10px;color:#64748b">সংশোধনের তথ্য পাওয়া যায়নি।</p>`;
     }
 
     return `
@@ -2020,7 +2038,7 @@ window.syncTenantPortal=syncTenantPortal;
           white-space:nowrap;
         ">
           <thead>
-            <tr style="background:#f1f5f9">
+            <tr style="background:#e8f3ec">
               <th style="${cellStyle}">বিবরণ</th>
               <th style="${cellStyle}">বিদ্যমান তথ্য</th>
               <th style="${cellStyle}">চাহিত সংশোধন</th>
@@ -2040,26 +2058,53 @@ window.syncTenantPortal=syncTenantPortal;
     `;
   }
 
-  const cellStyle = `
-    border:1px solid #cbd5e1;
-    padding:7px 9px;
-    text-align:left;
-    white-space:nowrap;
-    vertical-align:middle;
-  `;
+  /* সার্চ বার */
+  let searchBox = page.querySelector("#correctionSearchInput");
 
+  if (!searchBox) {
+    searchBox = document.createElement("input");
+    searchBox.id = "correctionSearchInput";
+    searchBox.type = "search";
+    searchBox.placeholder = "আবেদন নম্বর বা হিসাব নম্বর দিয়ে খুঁজুন";
+
+    searchBox.style.cssText = `
+      display:block;
+      width:100%;
+      box-sizing:border-box;
+      padding:11px;
+      margin:10px 0;
+      border:1px solid #cbd5e1;
+      border-radius:8px;
+      font-size:14px;
+      background:white;
+    `;
+
+    if (refreshButton && refreshButton.parentNode) {
+      refreshButton.parentNode.insertBefore(searchBox, refreshButton);
+    } else {
+      page.insertBefore(searchBox, page.firstChild);
+    }
+  }
+
+  searchBox.addEventListener("input", () => {
+    searchText = digits(searchBox.value).trim().toLowerCase();
+    renderRequests();
+  });
+
+  /* বিস্তারিত দেখানোর উইন্ডো */
   function ensureModal() {
-    if ($("#correctionDetailModal")) return;
+    if (document.querySelector("#correctionDetailModal")) return;
 
     const modal = document.createElement("div");
     modal.id = "correctionDetailModal";
+
     modal.style.cssText = `
       display:none;
       position:fixed;
       inset:0;
       z-index:99999;
       background:rgba(15,23,42,.65);
-      padding:12px;
+      padding:10px;
       overflow-y:auto;
       box-sizing:border-box;
     `;
@@ -2069,29 +2114,22 @@ window.syncTenantPortal=syncTenantPortal;
         background:white;
         width:100%;
         max-width:560px;
-        margin:20px auto;
+        margin:18px auto;
         border-radius:10px;
-        padding:14px;
+        padding:13px;
         box-sizing:border-box;
-        box-shadow:0 8px 30px rgba(0,0,0,.2);
       ">
         <div style="
           display:flex;
-          align-items:center;
           justify-content:space-between;
-          gap:8px;
+          align-items:center;
           margin-bottom:12px;
         ">
           <strong style="font-size:17px">আবেদনের বিস্তারিত</strong>
           <button type="button" id="closeCorrectionDetail"
-            style="
-              border:0;
-              background:#fee2e2;
-              color:#991b1b;
-              border-radius:6px;
-              padding:6px 12px;
-              font-size:14px;
-            ">বন্ধ করুন</button>
+            style="border:0;background:#fee2e2;color:#991b1b;padding:7px 12px;border-radius:6px">
+            বন্ধ করুন
+          </button>
         </div>
         <div id="correctionDetailContent"></div>
       </div>
@@ -2099,9 +2137,9 @@ window.syncTenantPortal=syncTenantPortal;
 
     document.body.appendChild(modal);
 
-    $("#closeCorrectionDetail", modal).addEventListener("click", () => {
+    modal.querySelector("#closeCorrectionDetail").onclick = () => {
       modal.style.display = "none";
-    });
+    };
 
     modal.addEventListener("click", e => {
       if (e.target === modal) modal.style.display = "none";
@@ -2110,7 +2148,7 @@ window.syncTenantPortal=syncTenantPortal;
 
   function showDetail(id) {
     const r = cachedRequests.find(x =>
-      String(getRequestId(x)) === String(id)
+      String(getId(x)) === String(id)
     );
 
     if (!r) {
@@ -2121,32 +2159,34 @@ window.syncTenantPortal=syncTenantPortal;
     ensureModal();
 
     const pending = isPending(r);
-    const statusText = r.status || (pending ? "অপেক্ষমাণ" : "নিষ্পত্তিকৃত");
-    const reply = r.reply ?? r.owner_reply ?? "";
+    const reply = r.reply ?? "";
 
-    const content = $("#correctionDetailContent");
+    const statusText =
+      r.status ||
+      (r.decision === "approved" ? "অনুমোদিত" :
+       r.decision === "rejected" ? "বাতিল" : "অপেক্ষমাণ");
+
+    const content = document.querySelector("#correctionDetailContent");
 
     content.innerHTML = `
       <div style="
         display:grid;
         grid-template-columns:1fr 1fr;
-        gap:8px;
-        margin-bottom:14px;
+        gap:9px;
         font-size:13px;
+        margin-bottom:14px;
       ">
-        <div><b>আবেদন নম্বর:</b> ${safe(formatApplicationNo(r.application_no ?? r.applicationNo))}</div>
-        <div><b>হিসাব নম্বর:</b> ${safe(r.account_no ?? r.accountNo ?? "—")}</div>
-        <div><b>বিষয়:</b> ${safe(r.subject || "তথ্য সংশোধন")}</div>
-        <div><b>তারিখ:</b> ${safe(formatDate(r.created_at ?? r.createdAt))}</div>
+        <div><b>আবেদন নম্বর:</b> ${safe(applicationNo(r))}</div>
+        <div><b>হিসাব নম্বর:</b> ${safe(accountNo(r))}</div>
+        <div><b>বিষয়:</b> তথ্য সংশোধন</div>
+        <div><b>তারিখ:</b> ${safe(formatDate(r.created_at))}</div>
         <div style="grid-column:1/-1">
-          <b>আবেদনের অবস্থা:</b>
-          <span style="color:${pending ? "#b45309" : "#15803d"};font-weight:600">
-            ${safe(statusText)}
-          </span>
+          <b>আবেদনের অবস্থা:</b> ${safe(statusText)}
         </div>
       </div>
 
-      <h4 style="margin:12px 0 8px;font-size:14px">সংশোধনের বিবরণ</h4>
+      <h4 style="font-size:14px;margin:12px 0 8px">সংশোধনের বিবরণ</h4>
+
       ${correctionTable(r)}
 
       <section style="
@@ -2157,12 +2197,11 @@ window.syncTenantPortal=syncTenantPortal;
       ">
         <h4 style="margin:0 0 8px;font-size:14px">মন্তব্য</h4>
 
-        <div id="existingCorrectionComment" style="
+        <div style="
           font-size:13px;
           line-height:1.6;
-          color:#334155;
-          margin-bottom:10px;
           white-space:pre-wrap;
+          margin-bottom:10px;
         ">${reply ? safe(reply) : "এখনো কোনো মন্তব্য দেওয়া হয়নি।"}</div>
 
         <label for="correctionCommentInput"
@@ -2170,19 +2209,17 @@ window.syncTenantPortal=syncTenantPortal;
           মন্তব্য লিখুন
         </label>
 
-        <textarea id="correctionCommentInput"
-          rows="3"
+        <textarea id="correctionCommentInput" rows="3"
+          placeholder="মন্তব্য লিখুন..."
           style="
             width:100%;
             box-sizing:border-box;
+            padding:9px;
             border:1px solid #cbd5e1;
             border-radius:6px;
-            padding:9px;
             font:inherit;
             font-size:13px;
-            resize:vertical;
-          "
-          placeholder="মন্তব্য লিখুন..."></textarea>
+          "></textarea>
 
         <button type="button" id="sendCorrectionComment"
           style="
@@ -2193,71 +2230,66 @@ window.syncTenantPortal=syncTenantPortal;
             border-radius:6px;
             padding:9px 14px;
             font-size:13px;
-            cursor:pointer;
           ">মন্তব্য পাঠান</button>
       </section>
 
       ${pending ? `
-        <div style="
-          display:flex;
-          gap:8px;
-          margin-top:14px;
-        ">
+        <div style="display:flex;gap:8px;margin-top:14px">
           <button type="button" id="approveCorrection"
-            style="
-              flex:1;
-              background:#15803d;
-              color:white;
-              border:0;
-              border-radius:6px;
-              padding:10px 6px;
-              font-size:13px;
-            ">অনুমোদন</button>
-
+            style="flex:1;background:#15803d;color:white;border:0;border-radius:6px;padding:10px">
+            অনুমোদন
+          </button>
           <button type="button" id="rejectCorrection"
-            style="
-              flex:1;
-              background:#b91c1c;
-              color:white;
-              border:0;
-              border-radius:6px;
-              padding:10px 6px;
-              font-size:13px;
-            ">প্রত্যাখ্যান</button>
+            style="flex:1;background:#b91c1c;color:white;border:0;border-radius:6px;padding:10px">
+            প্রত্যাখ্যান
+          </button>
         </div>
       ` : ""}
     `;
 
-    $("#correctionDetailModal").style.display = "block";
+    document.querySelector("#correctionDetailModal").style.display = "block";
 
-    $("#sendCorrectionComment").addEventListener("click", () => {
-      const input = $("#correctionCommentInput");
-      const comment = input.value.trim();
+    document.querySelector("#sendCorrectionComment").onclick = () => {
+      const comment = document.querySelector("#correctionCommentInput").value.trim();
 
       if (!comment) {
         alert("মন্তব্য লিখুন।");
         return;
       }
 
-      sendReply(getRequestId(r), comment);
-    });
+      sendReply(getId(r), comment);
+    };
 
     if (pending) {
-      $("#approveCorrection").addEventListener("click", () => {
-        sendDecision(getRequestId(r), "approve");
-      });
+      document.querySelector("#approveCorrection").onclick = () =>
+        sendDecision(getId(r), "approved");
 
-      $("#rejectCorrection").addEventListener("click", () => {
-        sendDecision(getRequestId(r), "reject");
-      });
+      document.querySelector("#rejectCorrection").onclick = () =>
+        sendDecision(getId(r), "rejected");
     }
   }
 
+  /* তালিকা তৈরি */
   function renderRequests() {
     if (!newList || !resolvedList) return;
 
-    const pending = cachedRequests.filter(isPending);
-    const resolved = cachedRequests.filter(r => !isPending(r));
+    const filtered = cachedRequests.filter(r => {
+      if (!searchText) return true;
+
+      const values = [
+        applicationNo(r),
+        accountNo(r),
+        r.name,
+        r.tenant_name
+      ];
+
+      return values.some(v =>
+        digits(v).toLowerCase().includes(searchText)
+      );
+    });
+
+    const pending = filtered.filter(isPending);
+    const resolved = filtered.filter(r => !isPending(r));
 
     function makeRows(items) {
       if (!items.length) {
@@ -2272,11 +2304,11 @@ window.syncTenantPortal=syncTenantPortal;
 
       return items.map(r => `
         <tr>
-          <td style="${cellStyle}">${safe(formatApplicationNo(r.application_no ?? r.applicationNo))}</td>
-          <td style="${cellStyle}">${safe(r.account_no ?? r.accountNo ?? "—")}</td>
+          <td style="${cellStyle}">${safe(applicationNo(r))}</td>
+          <td style="${cellStyle}">${safe(accountNo(r))}</td>
           <td style="${cellStyle}">
             <button type="button"
-              data-correction-detail="${safe(getRequestId(r))}"
+              data-correction-detail="${safe(getId(r))}"
               style="
                 background:#166534;
                 color:white;
@@ -2302,7 +2334,7 @@ window.syncTenantPortal=syncTenantPortal;
             white-space:nowrap;
           ">
             <thead>
-              <tr style="background:#f1f5f9">
+              <tr style="background:#e8f3ec">
                 <th style="${cellStyle}">আবেদন নম্বর</th>
                 <th style="${cellStyle}">হিসাব নম্বর</th>
                 <th style="${cellStyle}">বিস্তারিত</th>
@@ -2318,6 +2350,7 @@ window.syncTenantPortal=syncTenantPortal;
     resolvedList.innerHTML = makeTable(resolved);
   }
 
+  /* Worker থেকে আবেদন আনা */
   async function loadRequests() {
     if (loading) return;
 
@@ -2325,6 +2358,8 @@ window.syncTenantPortal=syncTenantPortal;
     if (!key) return;
 
     loading = true;
+
+    if (refreshButton) refreshButton.disabled = true;
 
     try {
       const response = await fetch(PORTAL + "/api/admin/requests", {
@@ -2335,15 +2370,15 @@ window.syncTenantPortal=syncTenantPortal;
 
       const data = await response.json();
 
-      if (!response.ok || data.success === false || data.error) {
+      if (!response.ok || data.error || data.success === false) {
+        if (response.status === 401) adminKey = "";
         throw new Error(data.error || data.message || "আবেদন লোড করা যায়নি।");
       }
 
-      const requests = Array.isArray(data)
-        ? data
-        : (data.requests || data.data || []);
+      cachedRequests = Array.isArray(data.requests)
+        ? data.requests
+        : [];
 
-      cachedRequests = Array.isArray(requests) ? requests : [];
       adminKey = key;
       renderRequests();
 
@@ -2351,15 +2386,17 @@ window.syncTenantPortal=syncTenantPortal;
       alert("আবেদন লোড করতে সমস্যা হয়েছে: " + error.message);
     } finally {
       loading = false;
+      if (refreshButton) refreshButton.disabled = false;
     }
   }
 
+  /* অনুমোদন / প্রত্যাখ্যান */
   async function sendDecision(id, decision) {
-    const message = decision === "approve"
+    const question = decision === "approved"
       ? "আবেদনটি অনুমোদন করবেন?"
       : "আবেদনটি প্রত্যাখ্যান করবেন?";
 
-    if (!confirm(message)) return;
+    if (!confirm(question)) return;
 
     const key = getAdminKey();
     if (!key) return;
@@ -2368,21 +2405,17 @@ window.syncTenantPortal=syncTenantPortal;
       const response = await fetch(PORTAL + "/api/admin/decision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          adminKey: key,
-          id,
-          decision
-        })
+        body: JSON.stringify({ adminKey: key, id, decision })
       });
 
       const data = await response.json();
 
-      if (!response.ok || data.success === false || data.error) {
+      if (!response.ok || data.error || data.success === false) {
         throw new Error(data.error || data.message || "সিদ্ধান্ত পাঠানো যায়নি।");
       }
 
       alert("সিদ্ধান্ত পাঠানো হয়েছে।");
-      $("#correctionDetailModal").style.display = "none";
+      document.querySelector("#correctionDetailModal").style.display = "none";
       await loadRequests();
 
     } catch (error) {
@@ -2390,6 +2423,7 @@ window.syncTenantPortal=syncTenantPortal;
     }
   }
 
+  /* মন্তব্য পাঠানো */
   async function sendReply(id, reply) {
     const key = getAdminKey();
     if (!key) return;
@@ -2398,21 +2432,17 @@ window.syncTenantPortal=syncTenantPortal;
       const response = await fetch(PORTAL + "/api/admin/reply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          adminKey: key,
-          id,
-          reply
-        })
+        body: JSON.stringify({ adminKey: key, id, reply })
       });
 
       const data = await response.json();
 
-      if (!response.ok || data.success === false || data.error) {
+      if (!response.ok || data.error || data.success === false) {
         throw new Error(data.error || data.message || "মন্তব্য পাঠানো যায়নি।");
       }
 
       alert("মন্তব্য পাঠানো হয়েছে।");
-      $("#correctionDetailModal").style.display = "none";
+      document.querySelector("#correctionDetailModal").style.display = "none";
       await loadRequests();
 
     } catch (error) {
@@ -2420,9 +2450,10 @@ window.syncTenantPortal=syncTenantPortal;
     }
   }
 
-  function showCorrectionTab(tab, shouldScroll = true) {
-    const newPanel = $("#newCorrectionRequests");
-    const resolvedPanel = $("#resolvedCorrectionRequests");
+  /* ট্যাব পরিবর্তন */
+  function showCorrectionTab(tab, shouldScroll = false) {
+    const newPanel = page.querySelector("#newCorrectionRequests");
+    const resolvedPanel = page.querySelector("#resolvedCorrectionRequests");
 
     if (newPanel) newPanel.classList.toggle("hidden", tab !== "new");
     if (resolvedPanel) resolvedPanel.classList.toggle("hidden", tab !== "resolved");
@@ -2440,14 +2471,16 @@ window.syncTenantPortal=syncTenantPortal;
 
   page.addEventListener("click", event => {
     const detailButton = event.target.closest("[data-correction-detail]");
+
     if (detailButton) {
       showDetail(detailButton.dataset.correctionDetail);
       return;
     }
 
     const tabButton = event.target.closest("[data-correction-tab]");
+
     if (tabButton) {
-      showCorrectionTab(tabButton.dataset.correctionTab);
+      showCorrectionTab(tabButton.dataset.correctionTab, true);
     }
   });
 
@@ -2455,9 +2488,16 @@ window.syncTenantPortal=syncTenantPortal;
     refreshButton.addEventListener("click", loadRequests);
   }
 
-  showCorrectionTab("new", false);
+  showCorrectionTab("new");
   loadRequests();
 })();
+
+
+
+        
+
+    
+        
 
 /* ===== সুফিয়া কমপ্লেক্স: সম্পূর্ণ প্রত্যয়ন ব্যবস্থাপনা ===== */
 (function(){
