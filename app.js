@@ -2141,10 +2141,9 @@ function renderRequestRow(r){
   if(!adminKey){
    adminKey=prompt("গোপন ADMIN_KEY লিখুন:");
 
-   if(!adminKey){
-    if(newList)newList.textContent="ADMIN_KEY ছাড়া আবেদন দেখা যাবে না।";
-    return;
-   }
+if(adminKey){
+ sessionStorage.setItem('sufia_admin_key',adminKey);
+}
   }
 
   if(newList)newList.textContent="আবেদন লোড হচ্ছে...";
