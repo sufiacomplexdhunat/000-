@@ -1866,11 +1866,11 @@ async function syncTenantPortal(){
 window.syncTenantPortal=syncTenantPortal;
 
 
+
 /* ===== সংশোধনের আবেদন ব্যবস্থাপনা ===== */
 (function(){
 
-  const PORTAL =
-    "https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
+  const PORTAL = "https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
 
   const page = document.querySelector('#correctionRequests');
   if (!page) return;
@@ -1886,156 +1886,108 @@ window.syncTenantPortal=syncTenantPortal;
   let loaded = false;
   let loading = false;
 
-  /* বাংলা সংখ্যা ইংরেজিতে */
   function digits(value){
     return String(value ?? '').replace(/[০-৯]/g, d =>
       '০১২৩৪৫৬৭৮৯'.indexOf(d)
     );
   }
 
-  /* নিরাপদ HTML */
   function safe(value){
     return String(value ?? '').replace(/[&<>"']/g, ch => ({
-      '&':'&amp;',
-      '<':'&lt;',
-      '>':'&gt;',
-      '"':'&quot;',
-      "'":'&#39;'
+      '&':'&amp;', '<':'&lt;', '>':'&gt;',
+      '"':'&quot;', "'":'&#39;'
     }[ch]));
   }
 
-  /* অ্যাডমিন কী */
   function getAdminKey(){
-    if (!adminKey) {
-      adminKey = prompt('অ্যাডমিন কী দিন:') || '';
-    }
+    if (!adminKey) adminKey = prompt('অ্যাডমিন কী দিন:') || '';
     return adminKey;
   }
 
-  /* তারিখ */
   function formatDate(value){
     if (!value) return '—';
-
     const raw = String(value);
 
     if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
       const p = raw.slice(0,10).split('-');
-      return p[2] + '/' + p[1] + '/' + p[0]
+      return (p[2] + '/' + p[1] + '/' + p[0])
         .replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]);
     }
 
     const d = new Date(value);
-    if (isNaN(d.getTime())) return raw;
-
-    return d.toLocaleDateString('bn-BD');
+    return isNaN(d.getTime()) ? raw : d.toLocaleDateString('bn-BD');
   }
 
-  /* আবেদন নম্বর */
   function formatApplicationNo(value){
     if (!value) return '—';
-
     const number = digits(value).trim();
 
     if (/^\d+$/.test(number)) {
       return number.padStart(3, '0')
         .replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)]);
     }
-
     return String(value);
   }
 
-  /* নতুন আবেদন শনাক্ত */
   function isPending(r){
     const s = String(r.status || '').trim().toLowerCase();
-
     return [
-      'pending',
-      'নতুন',
-      'নতুন আবেদন',
-      'অপেক্ষমাণ'
+      'pending','নতুন','নতুন আবেদন','অপেক্ষমাণ'
     ].includes(s);
   }
 
-  /* সার্চ */
   function matchesSearch(r){
     if (!searchText) return true;
 
-    const applicationNo =
-      digits(r.application_no || '').toLowerCase();
-
-    const accountNo =
-      digits(r.account_no || '').toLowerCase();
-
-    return applicationNo.includes(searchText) ||
-           accountNo.includes(searchText);
+    return digits(r.application_no || '').includes(searchText) ||
+           digits(r.account_no || '').includes(searchText);
   }
 
-  /* আবেদন নম্বর ও তথ্যের নাম */
   function fieldLabel(key){
     const labels = {
-      name:'নাম',
-      tenantName:'নাম',
-      fatherName:'পিতার নাম',
-      father:'পিতার নাম',
-      phone:'মোবাইল নম্বর',
-      mobile:'মোবাইল নম্বর',
-      address:'ঠিকানা',
-      nid:'জাতীয় পরিচয়পত্র',
-      meterNo:'মিটার নম্বর',
-      meter:'মিটার নম্বর',
-      unit:'রুম নম্বর',
-      room:'রুম নম্বর',
+      name:'নাম', tenantName:'নাম',
+      fatherName:'পিতার নাম', father:'পিতার নাম',
+      phone:'মোবাইল নম্বর', mobile:'মোবাইল নম্বর',
+      address:'ঠিকানা', nid:'জাতীয় পরিচয়পত্র',
+      meterNo:'মিটার নম্বর', meter:'মিটার নম্বর',
+      unit:'রুম নম্বর', room:'রুম নম্বর',
       roomNo:'রুম নম্বর',
-      accountNo:'হিসাব নম্বর',
-      account_no:'হিসাব নম্বর',
-      rent:'মাসিক ভাড়া',
-      deposit:'জামানত'
+      accountNo:'হিসাব নম্বর', account_no:'হিসাব নম্বর',
+      rent:'মাসিক ভাড়া', deposit:'জামানত'
     };
-
     return labels[key] || key;
   }
 
-  /* JSON অথবা অবজেক্ট থেকে তথ্য পড়া */
   function parseData(value){
     if (!value) return {};
-
     if (typeof value === 'object') return value;
 
     try {
       const parsed = JSON.parse(value);
-
-      if (parsed && typeof parsed === 'object') {
-        return parsed;
-      }
-
+      if (parsed && typeof parsed === 'object') return parsed;
     } catch(e) {}
 
     return {};
   }
 
-  /* তথ্যের মান দেখানো */
   function displayValue(value){
-    if (value === undefined || value === null || value === '') {
-      return '—';
-    }
-
-    if (typeof value === 'object') {
-      return JSON.stringify(value);
-    }
-
+    if (value === undefined || value === null || value === '') return '—';
+    if (typeof value === 'object') return JSON.stringify(value);
     return String(value);
   }
 
-  /* সংশোধনের তিন কলামের টেবিল */
+  const cellStyle = `
+    border:1px solid #777;
+    padding:6px 5px;
+    text-align:center;
+    white-space:nowrap;
+    vertical-align:middle;
+  `;
+
   function correctionTable(r){
 
-    const oldData = parseData(
-      r.old_data ?? r.oldData
-    );
-
-    const newData = parseData(
-      r.new_data ?? r.newData
-    );
+    const oldData = parseData(r.old_data ?? r.oldData);
+    const newData = parseData(r.new_data ?? r.newData);
 
     const keys = [...new Set([
       ...Object.keys(oldData),
@@ -2048,34 +2000,25 @@ window.syncTenantPortal=syncTenantPortal;
     );
 
     if (!changed.length) {
-      return `
-        <p style="margin:10px 0">
-          সংশোধনের আলাদা তথ্য পাওয়া যায়নি।
-        </p>
-      `;
+      return '<p>সংশোধনের আলাদা তথ্য পাওয়া যায়নি।</p>';
     }
 
     const rows = changed.map(key => `
       <tr>
-        <td>${safe(fieldLabel(key))}</td>
-        <td>${safe(displayValue(oldData[key]))}</td>
-        <td>${safe(displayValue(newData[key]))}</td>
+        <td style="${cellStyle}">${safe(fieldLabel(key))}</td>
+        <td style="${cellStyle}">${safe(displayValue(oldData[key]))}</td>
+        <td style="${cellStyle}">${safe(displayValue(newData[key]))}</td>
       </tr>
     `).join('');
 
     return `
-      <div style="
-        width:100%;
-        overflow-x:auto;
-        margin-top:10px;
-        -webkit-overflow-scrolling:touch;
-      ">
+      <div style="width:100%;overflow-x:auto;margin-top:8px">
         <table style="
           width:100%;
-          min-width:520px;
+          min-width:420px;
           border-collapse:collapse;
+          font-size:12px;
           table-layout:auto;
-          font-size:14px;
         ">
           <thead>
             <tr>
@@ -2090,15 +2033,6 @@ window.syncTenantPortal=syncTenantPortal;
     `;
   }
 
-  const cellStyle = `
-    border:1px solid #777;
-    padding:9px 10px;
-    text-align:center;
-    white-space:nowrap;
-    vertical-align:middle;
-  `;
-
-  /* বিস্তারিত দেখানোর জায়গা */
   let detailBox = page.querySelector('#correctionDetailBox');
 
   if (!detailBox) {
@@ -2111,7 +2045,7 @@ window.syncTenantPortal=syncTenantPortal;
       inset:0;
       z-index:99999;
       background:rgba(0,0,0,.55);
-      padding:12px;
+      padding:10px;
       overflow-y:auto;
       box-sizing:border-box;
     `;
@@ -2120,22 +2054,15 @@ window.syncTenantPortal=syncTenantPortal;
       <div style="
         background:white;
         color:#17251c;
-        width:min(650px,100%);
-        margin:20px auto;
-        padding:16px;
-        border-radius:12px;
+        width:min(560px,100%);
+        margin:12px auto;
+        padding:12px;
+        border-radius:10px;
         box-sizing:border-box;
       ">
-        <div style="
-          display:flex;
-          justify-content:space-between;
-          align-items:center;
-          gap:10px;
-        ">
-          <h3 style="margin:0">আবেদনের বিস্তারিত</h3>
-          <button type="button" id="closeCorrectionDetail">
-            বন্ধ করুন
-          </button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <h3 style="margin:0;font-size:17px">আবেদনের বিস্তারিত</h3>
+          <button type="button" id="closeCorrectionDetail">বন্ধ করুন</button>
         </div>
         <div id="correctionDetailContent"></div>
       </div>
@@ -2151,116 +2078,57 @@ window.syncTenantPortal=syncTenantPortal;
   detailBox.querySelector('#closeCorrectionDetail')
     .addEventListener('click', closeDetail);
 
-  /* বিস্তারিত খুলবে */
   function showDetail(id){
 
-    const r = cachedRequests.find(x =>
-      String(x.id) === String(id)
-    );
-
+    const r = cachedRequests.find(x => String(x.id) === String(id));
     if (!r) return;
 
     const pending = isPending(r);
-
     const reply = r.reply || r.owner_reply || '';
 
     detailBox.querySelector('#correctionDetailContent').innerHTML = `
-      <div style="margin-top:16px;line-height:1.9">
+      <div style="margin-top:12px;line-height:1.7;font-size:14px">
 
-        <p style="margin:4px 0">
-          <b>আবেদন নম্বর:</b>
-          ${safe(formatApplicationNo(r.application_no))}
-        </p>
-
-        <p style="margin:4px 0">
-          <b>হিসাব নম্বর:</b>
-          ${safe(r.account_no || '—')}
-        </p>
-
-        <p style="margin:4px 0">
-          <b>বিষয়:</b>
-          ${safe(r.subject || '—')}
-        </p>
-
-        <p style="margin:4px 0">
-          <b>তারিখ:</b>
-          ${safe(formatDate(r.created_at))}
-        </p>
-
-        <p style="margin:4px 0">
-          <b>আবেদনের অবস্থা:</b>
-          ${safe(r.status || '—')}
-        </p>
+        <p style="margin:3px 0"><b>আবেদন নম্বর:</b> ${safe(formatApplicationNo(r.application_no))}</p>
+        <p style="margin:3px 0"><b>হিসাব নম্বর:</b> ${safe(r.account_no || '—')}</p>
+        <p style="margin:3px 0"><b>বিষয়:</b> ${safe(r.subject || '—')}</p>
+        <p style="margin:3px 0"><b>তারিখ:</b> ${safe(formatDate(r.created_at))}</p>
+        <p style="margin:3px 0"><b>আবেদনের অবস্থা:</b> ${safe(r.status || '—')}</p>
 
         <hr>
-
-        <h4 style="margin:10px 0">সংশোধনের বিবরণ</h4>
-
+        <h4 style="margin:8px 0">সংশোধনের বিবরণ</h4>
         ${correctionTable(r)}
 
         ${r.message ? `
           <hr>
-          <h4>আবেদনের বক্তব্য</h4>
+          <h4 style="margin:8px 0">আবেদনের বক্তব্য</h4>
           <p style="white-space:pre-wrap">${safe(r.message)}</p>
         ` : ''}
 
         <hr>
-
-        <h4 style="margin:10px 0">মালিকের উত্তর</h4>
+        <h4 style="margin:8px 0">মালিকের উত্তর</h4>
 
         ${
           reply
-          ? `<div style="
-              padding:10px;
-              border:1px solid #b7d7c0;
-              background:#f0f8f2;
-              border-radius:8px;
-              white-space:pre-wrap;
-            ">${safe(reply)}</div>`
+          ? `<div style="padding:9px;border:1px solid #b7d7c0;background:#f0f8f2;border-radius:7px;white-space:pre-wrap">${safe(reply)}</div>`
           : '<p>এখনো কোনো উত্তর দেওয়া হয়নি।</p>'
         }
 
         ${
           pending ? `
-            <hr>
-
-            <label style="display:block;margin-top:12px">
+            <label style="display:block;margin-top:10px;font-weight:bold">
               ভাড়াটিয়াকে উত্তর লিখুন
-              <textarea
-                id="correctionReplyInput"
+              <textarea id="correctionReplyInput"
                 rows="3"
-                style="
-                  width:100%;
-                  padding:10px;
-                  margin-top:6px;
-                  box-sizing:border-box;
-                  border:1px solid #bbb;
-                  border-radius:8px;
-                "
-                placeholder="মালিকের উত্তর লিখুন"
-              ></textarea>
+                style="width:100%;padding:9px;margin-top:5px;box-sizing:border-box;border:1px solid #bbb;border-radius:7px"
+                placeholder="মালিকের উত্তর লিখুন"></textarea>
             </label>
 
-            <div style="
-              display:flex;
-              gap:8px;
-              flex-wrap:wrap;
-              margin-top:10px;
-            ">
-              <button type="button"
-                data-detail-decision="approve"
-                data-id="${safe(r.id)}">
-                অনুমোদন
-              </button>
-
-              <button type="button"
-                data-detail-decision="reject"
-                data-id="${safe(r.id)}">
-                প্রত্যাখ্যান
-              </button>
-
-              <button type="button"
-                data-detail-reply="${safe(r.id)}">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">
+              <button type="button" data-detail-decision="approve" data-id="${safe(r.id)}">অনুমোদন</button>
+              <button type="button" data-detail-decision="reject" data-id="${safe(r.id)}">প্রত্যাখ্যান</button>
+              <button type="button" data-detail-reply="${safe(r.id)}"
+                style="background:#166534;color:white;border:0;border-radius:6px;padding:9px 14px">
                 উত্তর পাঠান
               </button>
             </div>
@@ -2273,14 +2141,10 @@ window.syncTenantPortal=syncTenantPortal;
     detailBox.style.display = 'block';
   }
 
-  /* তালিকা তৈরি */
   function renderRequests(){
 
-    const pending =
-      cachedRequests.filter(isPending);
-
-    const resolved =
-      cachedRequests.filter(r => !isPending(r));
+    const pending = cachedRequests.filter(isPending);
+    const resolved = cachedRequests.filter(r => !isPending(r));
 
     function draw(items, target){
 
@@ -2298,8 +2162,8 @@ window.syncTenantPortal=syncTenantPortal;
           <table style="
             width:100%;
             border-collapse:collapse;
-            min-width:390px;
-            font-size:14px;
+            min-width:300px;
+            font-size:12px;
           ">
             <thead>
               <tr>
@@ -2311,15 +2175,11 @@ window.syncTenantPortal=syncTenantPortal;
             <tbody>
               ${filtered.map(r => `
                 <tr>
+                  <td style="${cellStyle}">${safe(formatApplicationNo(r.application_no))}</td>
+                  <td style="${cellStyle}">${safe(r.account_no || '—')}</td>
                   <td style="${cellStyle}">
-                    ${safe(formatApplicationNo(r.application_no))}
-                  </td>
-                  <td style="${cellStyle}">
-                    ${safe(r.account_no || '—')}
-                  </td>
-                  <td style="${cellStyle}">
-                    <button type="button"
-                      data-show-detail="${safe(r.id)}">
+                    <button type="button" data-show-detail="${safe(r.id)}"
+                      style="padding:5px 9px;font-size:12px">
                       বিস্তারিত
                     </button>
                   </td>
@@ -2335,7 +2195,6 @@ window.syncTenantPortal=syncTenantPortal;
     draw(resolved, resolvedList);
   }
 
-  /* সার্চ বক্স */
   function ensureSearchBox(){
 
     let input = page.querySelector('#correctionRequestSearch');
@@ -2345,18 +2204,13 @@ window.syncTenantPortal=syncTenantPortal;
       input.id = 'correctionRequestSearch';
       input.type = 'search';
       input.placeholder = 'আবেদন নম্বর অথবা হিসাব নম্বর দিয়ে খুঁজুন';
-
       input.style.cssText = `
-        width:100%;
-        padding:12px;
-        margin:10px 0;
-        border:1px solid #ccc;
-        border-radius:8px;
+        width:100%;padding:9px;margin:8px 0;
+        border:1px solid #ccc;border-radius:7px;
         box-sizing:border-box;
       `;
 
       const nav = page.querySelector('#correctionSubNav');
-
       if (nav) nav.insertAdjacentElement('afterend', input);
       else page.insertBefore(input, page.firstChild);
     }
@@ -2367,17 +2221,10 @@ window.syncTenantPortal=syncTenantPortal;
     });
   }
 
-  /* ট্যাব পরিবর্তন */
   function showCorrectionTab(tab, shouldLoad = true){
 
     const value = String(tab || '').trim().toLowerCase();
-
-    const isNew = [
-      'new',
-      'pending',
-      'নতুন',
-      'নতুন আবেদন'
-    ].includes(value);
+    const isNew = ['new','pending','নতুন','নতুন আবেদন'].includes(value);
 
     const newPanel = page.querySelector('#newCorrectionRequests');
     const resolvedPanel = page.querySelector('#resolvedCorrectionRequests');
@@ -2386,12 +2233,10 @@ window.syncTenantPortal=syncTenantPortal;
     if (resolvedPanel) resolvedPanel.hidden = isNew;
 
     tabButtons.forEach(btn => {
-      const buttonValue =
-        String(btn.dataset.correctionTab || '').trim().toLowerCase();
-
+      const v = String(btn.dataset.correctionTab || '').trim().toLowerCase();
       const active = isNew
-        ? ['new','pending','নতুন','নতুন আবেদন'].includes(buttonValue)
-        : ['resolved','done','নিষ্পত্তিকৃত','নিষ্পত্তিকৃত আবেদন'].includes(buttonValue);
+        ? ['new','pending','নতুন','নতুন আবেদন'].includes(v)
+        : ['resolved','done','নিষ্পত্তিকৃত','নিষ্পত্তিকৃত আবেদন'].includes(v);
 
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -2406,13 +2251,11 @@ window.syncTenantPortal=syncTenantPortal;
     });
   });
 
-  /* সার্ভার থেকে আবেদন আনা */
   async function loadRequests(){
 
     if (!newList || !resolvedList || loading) return;
 
     const key = getAdminKey();
-
     if (!key) {
       alert('অ্যাডমিন কী দেওয়া হয়নি।');
       return;
@@ -2422,21 +2265,15 @@ window.syncTenantPortal=syncTenantPortal;
     newList.innerHTML = '<p>আবেদন লোড হচ্ছে...</p>';
 
     try {
-
-      const response = await fetch(
-        PORTAL + '/api/admin/requests',
-        {
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({adminKey:key})
-        }
-      );
+      const response = await fetch(PORTAL + '/api/admin/requests', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({adminKey:key})
+      });
 
       const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.error || 'আবেদন লোড করা যায়নি।');
-      }
+      if (!response.ok) throw new Error(data.error || 'আবেদন লোড করা যায়নি।');
 
       cachedRequests = Array.isArray(data)
         ? data
@@ -2446,43 +2283,27 @@ window.syncTenantPortal=syncTenantPortal;
       renderRequests();
 
     } catch(error) {
-
       loaded = false;
-
-      newList.innerHTML =
-        '<p>সমস্যা: ' + safe(error.message) + '</p>';
-
+      newList.innerHTML = '<p>সমস্যা: ' + safe(error.message) + '</p>';
     } finally {
       loading = false;
     }
   }
 
-  /* সিদ্ধান্ত পাঠানো */
   async function sendDecision(id, decision){
 
     const key = getAdminKey();
     if (!key) return;
 
     try {
-
-      const response = await fetch(
-        PORTAL + '/api/admin/decision',
-        {
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({
-            adminKey:key,
-            id:id,
-            decision:decision
-          })
-        }
-      );
+      const response = await fetch(PORTAL + '/api/admin/decision', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({adminKey:key,id:id,decision:decision})
+      });
 
       const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'সিদ্ধান্ত পাঠানো যায়নি।');
-      }
+      if (!response.ok) throw new Error(data.error || 'সিদ্ধান্ত পাঠানো যায়নি।');
 
       alert('সিদ্ধান্ত পাঠানো হয়েছে।');
       closeDetail();
@@ -2494,32 +2315,20 @@ window.syncTenantPortal=syncTenantPortal;
     }
   }
 
-  /* উত্তর পাঠানো */
   async function sendReply(id, reply){
 
     const key = getAdminKey();
     if (!key) return;
 
     try {
-
-      const response = await fetch(
-        PORTAL + '/api/admin/reply',
-        {
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({
-            adminKey:key,
-            id:id,
-            reply:reply
-          })
-        }
-      );
+      const response = await fetch(PORTAL + '/api/admin/reply', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({adminKey:key,id:id,reply:reply})
+      });
 
       const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'উত্তর পাঠানো যায়নি।');
-      }
+      if (!response.ok) throw new Error(data.error || 'উত্তর পাঠানো যায়নি।');
 
       alert('উত্তর পাঠানো হয়েছে।');
       closeDetail();
@@ -2531,35 +2340,26 @@ window.syncTenantPortal=syncTenantPortal;
     }
   }
 
-  /* তালিকা ও বিস্তারিত বাটন */
   page.addEventListener('click', function(event){
 
     const target = event.target;
     if (!target || !target.closest) return;
 
     const detailButton = target.closest('[data-show-detail]');
-
     if (detailButton) {
       showDetail(detailButton.dataset.showDetail);
-      return;
     }
-
   });
 
-  /* বিস্তারিতের ভেতরের বাটন */
   detailBox.addEventListener('click', function(event){
 
     const target = event.target;
     if (!target || !target.closest) return;
 
-    const decisionButton =
-      target.closest('[data-detail-decision]');
-
-    const replyButton =
-      target.closest('[data-detail-reply]');
+    const decisionButton = target.closest('[data-detail-decision]');
+    const replyButton = target.closest('[data-detail-reply]');
 
     if (decisionButton) {
-
       const id = decisionButton.dataset.id;
       const decision = decisionButton.dataset.detailDecision;
 
@@ -2567,15 +2367,11 @@ window.syncTenantPortal=syncTenantPortal;
         ? 'আপনি কি আবেদনটি অনুমোদন করতে চান?'
         : 'আপনি কি আবেদনটি প্রত্যাখ্যান করতে চান?';
 
-      if (confirm(message)) {
-        sendDecision(id, decision);
-      }
-
+      if (confirm(message)) sendDecision(id, decision);
       return;
     }
 
     if (replyButton) {
-
       const id = replyButton.dataset.detailReply;
       const input = detailBox.querySelector('#correctionReplyInput');
       const reply = input ? input.value.trim() : '';
@@ -2587,10 +2383,8 @@ window.syncTenantPortal=syncTenantPortal;
 
       sendReply(id, reply);
     }
-
   });
 
-  /* রিফ্রেশ */
   if (refreshButton) {
     refreshButton.addEventListener('click', function(){
       loaded = false;
@@ -2599,11 +2393,12 @@ window.syncTenantPortal=syncTenantPortal;
   }
 
   ensureSearchBox();
-
-  /* শুরুতে নতুন আবেদন দেখাবে, অ্যাডমিন কী চাইবে না */
   showCorrectionTab('new', false);
 
 })();
+
+    
+    
 
     
 /* ===== সুফিয়া কমপ্লেক্স: সম্পূর্ণ প্রত্যয়ন ব্যবস্থাপনা ===== */
