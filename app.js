@@ -1865,10 +1865,13 @@ async function syncTenantPortal(){
 
 window.syncTenantPortal=syncTenantPortal;
 
+
 /* ===== সংশোধনের আবেদন ব্যবস্থাপনা ===== */
 (function(){
  const PORTAL="https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
  let adminKey="";
+ let cachedRequests=[];
+ let searchText="";
 
  const page=$('#correctionRequests');
  if(!page)return;
@@ -1877,12 +1880,9 @@ window.syncTenantPortal=syncTenantPortal;
  const resolvedList=$('#resolvedCorrectionList');
  const refreshButton=$('#refreshCorrectionRequests');
 
- let cachedRequests=[];
- let searchText='';
-
- // সার্চ বক্স না থাকলে তৈরি হবে
  let searchBox=$('#correctionRequestSearch');
 
+ // সার্চ বক্স তৈরি
  if(!searchBox){
   const wrap=document.createElement('div');
   wrap.className='card';
@@ -1894,15 +1894,59 @@ window.syncTenantPortal=syncTenantPortal;
      placeholder="যেমন: ০০১ অথবা ০১">
    </label>
   `;
-
   page.insertBefore(wrap,page.firstChild);
   searchBox=$('#correctionRequestSearch');
+ }
+
+ // বিস্তারিত দেখানোর উইন্ডো
+ let modal=document.getElementById('correctionDetailModal');
+
+ if(!modal){
+  modal=document.createElement('div');
+  modal.id='correctionDetailModal';
+  modal.style.cssText=`
+   display:none;
+   position:fixed;
+   inset:0;
+   z-index:99999;
+   background:rgba(0,0,0,.65);
+   padding:15px;
+   overflow:auto;
+  `;
+  modal.innerHTML=`
+   <div style="
+    background:white;
+    color:#222;
+    max-width:650px;
+    margin:25px auto;
+    padding:18px;
+    border-radius:12px;
+   ">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+     <h3>আবেদনের বিস্তারিত</h3>
+     <button type="button" id="closeCorrectionDetail">বন্ধ করুন</button>
+    </div>
+    <div id="correctionDetailContent"></div>
+   </div>
+  `;
+  document.body.appendChild(modal);
+ }
+
+ const detailContent=$('#correctionDetailContent');
+
+ function esc(value){
+  return String(value??'').replace(/[&<>"']/g,ch=>({
+   '&':'&amp;',
+   '<':'&lt;',
+   '>':'&gt;',
+   '"':'&quot;',
+   "'":'&#39;'
+  }[ch]));
  }
 
  function parseData(value){
   if(!value)return {};
   if(typeof value==="object")return value;
-
   try{return JSON.parse(value)}
   catch{return {}}
  }
@@ -1929,21 +1973,21 @@ window.syncTenantPortal=syncTenantPortal;
   );
 
   if(!changed.length)
-   return "<p>পরিবর্তিত তথ্য পাওয়া যায়নি।</p>";
+   return '<p>পরিবর্তিত তথ্য পাওয়া যায়নি।</p>';
 
   return `
    <div style="overflow-x:auto">
     <table style="width:100%;border-collapse:collapse">
      <tr>
-      <th>তথ্য</th>
-      <th>আগের তথ্য</th>
-      <th>নতুন তথ্য</th>
+      <th style="padding:8px;border:1px solid #ddd">তথ্য</th>
+      <th style="padding:8px;border:1px solid #ddd">আগের তথ্য</th>
+      <th style="padding:8px;border:1px solid #ddd">নতুন তথ্য</th>
      </tr>
      ${changed.map(key=>`
       <tr>
-       <td>${esc(labels[key]||key)}</td>
-       <td>${esc(oldData[key]??"—")}</td>
-       <td><b>${esc(newData[key]??"—")}</b></td>
+       <td style="padding:8px;border:1px solid #ddd">${esc(labels[key]||key)}</td>
+       <td style="padding:8px;border:1px solid #ddd">${esc(oldData[key]??"—")}</td>
+       <td style="padding:8px;border:1px solid #ddd"><b>${esc(newData[key]??"—")}</b></td>
       </tr>
      `).join("")}
     </table>
@@ -1966,103 +2010,130 @@ window.syncTenantPortal=syncTenantPortal;
    account.includes(searchText);
  }
 
- function renderRequestCard(r,pending){
-  const id=Number(r.id);
-
+ // মূল তালিকা: শুধু ৩টি তথ্য
+ function renderRequestRow(r){
   return `
-   <div class="card" style="margin:10px 0">
-    <h3>আবেদন নম্বর: ${esc(r.application_no||"—")}</h3>
-    <p><b>হিসাব নম্বর:</b> ${esc(r.account_no||"—")}</p>
-    <p><b>বিষয়:</b> ${esc(r.subject||"তথ্য সংশোধন")}</p>
-    <p><b>আবেদনের তারিখ:</b> ${esc(r.created_at||"—")}</p>
+   <div class="card" style="
+    display:grid;
+    grid-template-columns:1fr 1fr auto;
+    gap:8px;
+    align-items:center;
+    margin:8px 0;
+    padding:12px;
+   ">
+    <div>
+     <small>আবেদন নম্বর</small>
+     <div><b>${esc(r.application_no||"—")}</b></div>
+    </div>
 
-    <hr>
+    <div>
+     <small>হিসাব নম্বর</small>
+     <div><b>${esc(r.account_no||"—")}</b></div>
+    </div>
 
-    <p><b>পরিবর্তনের বিবরণ:</b></p>
-    ${showChanges(r.old_data,r.new_data)}
-
-    <p><b>কারণ/বার্তা:</b><br>
-     ${esc(r.message||"কোনো কারণ লেখা হয়নি")}
-    </p>
-
-    <p><b>অবস্থা:</b> ${esc(r.status||"নতুন")}</p>
-
-    ${r.reply?`
-     <p><b>মালিকের উত্তর:</b><br>${esc(r.reply)}</p>
-    `:""}
-
-    ${pending?`
+    <div>
      <button type="button"
-      data-decision-id="${id}"
-      data-decision="approve">
-      অনুমোদন করুন
+      data-detail-id="${esc(r.id)}">
+      বিস্তারিত
      </button>
-
-     <button type="button"
-      class="smallbtn danger"
-      data-decision-id="${id}"
-      data-decision="reject">
-      প্রত্যাখ্যান করুন
-     </button>
-    `:`<p>এই আবেদনের সিদ্ধান্ত দেওয়া হয়েছে।</p>`}
-
-    <label>ভাড়াটিয়াকে উত্তর লিখুন
-     <textarea id="reply-${id}" rows="3"
-      placeholder="উত্তর লিখুন"></textarea>
-    </label>
-
-    <button type="button" data-reply-id="${id}">
-     উত্তর পাঠান
-    </button>
+    </div>
    </div>
   `;
  }
 
  function renderRequestLists(){
   const filtered=cachedRequests.filter(matchesSearch);
-
   const pending=filtered.filter(isPending);
   const resolved=filtered.filter(r=>!isPending(r));
 
   if(newList){
-   newList.innerHTML=pending.map(r=>
-    renderRequestCard(r,true)
-   ).join('')||
+   newList.innerHTML=pending.map(renderRequestRow).join('')||
     '<p>কোনো নতুন আবেদন পাওয়া যায়নি।</p>';
   }
 
   if(resolvedList){
-   resolvedList.innerHTML=resolved.map(r=>
-    renderRequestCard(r,false)
-   ).join('')||
+   resolvedList.innerHTML=resolved.map(renderRequestRow).join('')||
     '<p>কোনো নিষ্পত্তিকৃত আবেদন পাওয়া যায়নি।</p>';
   }
-
-  bindRequestActions();
  }
 
- function switchCorrectionTab(tab){
-  if($('#newCorrectionRequests'))
-   $('#newCorrectionRequests').hidden=tab!=='new';
+ function showDetails(id){
+  const r=cachedRequests.find(x=>String(x.id)===String(id));
+  if(!r)return;
 
-  if($('#resolvedCorrectionRequests'))
-   $('#resolvedCorrectionRequests').hidden=tab!=='resolved';
+  const pending=isPending(r);
 
-  $$('[data-correction-tab]').forEach(b=>{
-   b.classList.toggle(
-    'active',
-    b.dataset.correctionTab===tab
-   );
-  });
+  detailContent.innerHTML=`
+   <div>
+    <p><b>আবেদন নম্বর:</b> ${esc(r.application_no||"—")}</p>
+    <p><b>হিসাব নম্বর:</b> ${esc(r.account_no||"—")}</p>
+    <p><b>বিষয়:</b> ${esc(r.subject||"তথ্য সংশোধন")}</p>
+    <p><b>আবেদনের তারিখ:</b> ${esc(r.created_at||"—")}</p>
+
+    <hr>
+
+    <h4>আগের ও নতুন তথ্য</h4>
+    ${showChanges(r.old_data,r.new_data)}
+
+    <h4>ভাড়াটিয়ার বক্তব্য</h4>
+    <p>${esc(r.message||"কোনো বক্তব্য লেখা হয়নি")}</p>
+
+    <p><b>আবেদনের অবস্থা:</b> ${esc(r.status||"নতুন")}</p>
+
+    ${r.reply?`
+     <p><b>মালিকের উত্তর:</b><br>${esc(r.reply)}</p>
+    `:""}
+
+    ${pending?`
+     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:15px 0">
+      <button type="button"
+       data-decision-id="${Number(r.id)}"
+       data-decision="approve">
+       অনুমোদন করুন
+      </button>
+
+      <button type="button"
+       class="smallbtn danger"
+       data-decision-id="${Number(r.id)}"
+       data-decision="reject">
+       প্রত্যাখ্যান করুন
+      </button>
+     </div>
+    `:`<p>এই আবেদনের সিদ্ধান্ত দেওয়া হয়েছে।</p>`}
+
+    <label>ভাড়াটিয়াকে উত্তর লিখুন
+     <textarea id="reply-${Number(r.id)}"
+      rows="3"
+      style="width:100%;box-sizing:border-box"
+      placeholder="উত্তর লিখুন">${esc(r.reply||"")}</textarea>
+    </label>
+
+    <button type="button"
+     data-reply-id="${Number(r.id)}">
+     উত্তর পাঠান
+    </button>
+   </div>
+  `;
+
+  modal.style.display='block';
  }
+
+ function closeDetails(){
+  modal.style.display='none';
+ }
+
+ $('#closeCorrectionDetail').onclick=closeDetails;
+
+ modal.addEventListener('click',function(e){
+  if(e.target===modal)closeDetails();
+ });
 
  async function loadRequests(){
   if(!adminKey){
    adminKey=prompt("গোপন ADMIN_KEY লিখুন:");
 
    if(!adminKey){
-    if(newList)
-     newList.textContent="ADMIN_KEY ছাড়া আবেদন দেখা যাবে না।";
+    if(newList)newList.textContent="ADMIN_KEY ছাড়া আবেদন দেখা যাবে না।";
     return;
    }
   }
@@ -2085,91 +2156,96 @@ window.syncTenantPortal=syncTenantPortal;
    renderRequestLists();
 
   }catch(error){
-   if(newList)
-    newList.textContent=error.message;
+   if(newList)newList.textContent=error.message;
   }
  }
 
- function bindRequestActions(){
-  page.querySelectorAll("[data-decision-id]").forEach(button=>{
-   button.onclick=async()=>{
-    const id=Number(button.dataset.decisionId);
-    const decision=button.dataset.decision;
+ // অনুমোদন, প্রত্যাখ্যান ও উত্তর পাঠানো
+ page.addEventListener('click',async function(e){
 
-    const message=decision==="approve"
-     ?"এই সংশোধন অনুমোদন করবেন? ভাড়াটিয়ার তথ্য পরিবর্তন হবে।"
-     :"এই আবেদন প্রত্যাখ্যান করবেন?";
+  const detailBtn=e.target.closest('[data-detail-id]');
+  if(detailBtn){
+   showDetails(detailBtn.dataset.detailId);
+   return;
+  }
 
-    if(!confirm(message))return;
+  const decisionBtn=e.target.closest('[data-decision-id]');
+  if(decisionBtn){
+   const id=Number(decisionBtn.dataset.decisionId);
+   const decision=decisionBtn.dataset.decision;
 
-    button.disabled=true;
-    button.textContent="অপেক্ষা করুন...";
+   const message=decision==="approve"
+    ?"এই সংশোধন অনুমোদন করবেন? ভাড়াটিয়ার তথ্য পরিবর্তন হবে।"
+    :"এই আবেদন প্রত্যাখ্যান করবেন?";
 
-    try{
-     const res=await fetch(PORTAL+"/api/admin/decision",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({adminKey,id,decision})
-     });
+   if(!confirm(message))return;
 
-     const result=await res.json();
+   decisionBtn.disabled=true;
+   decisionBtn.textContent="অপেক্ষা করুন...";
 
-     if(!res.ok)
-      throw new Error(result.error||"সিদ্ধান্ত পাঠানো যায়নি");
+   try{
+    const res=await fetch(PORTAL+"/api/admin/decision",{
+     method:"POST",
+     headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({adminKey,id,decision})
+    });
 
-     alert(decision==="approve"
-      ?"আবেদন অনুমোদিত হয়েছে।"
-      :"আবেদন প্রত্যাখ্যান করা হয়েছে।"
-     );
+    const result=await res.json();
 
-     await loadRequests();
+    if(!res.ok)
+     throw new Error(result.error||"সিদ্ধান্ত পাঠানো যায়নি");
 
-    }catch(error){
-     alert(error.message);
+    alert(decision==="approve"
+     ?"আবেদন অনুমোদিত হয়েছে।"
+     :"আবেদন প্রত্যাখ্যান করা হয়েছে।"
+    );
 
-     button.disabled=false;
-     button.textContent=decision==="approve"
-      ?"অনুমোদন করুন"
-      :"প্রত্যাখ্যান করুন";
-    }
-   };
-  });
+    closeDetails();
+    await loadRequests();
 
-  page.querySelectorAll("[data-reply-id]").forEach(button=>{
-   button.onclick=async()=>{
-    const id=Number(button.dataset.replyId);
-    const input=$('#reply-'+id);
-    const reply=input?.value.trim();
+   }catch(error){
+    alert(error.message);
+    decisionBtn.disabled=false;
+    decisionBtn.textContent=decision==="approve"
+     ?"অনুমোদন করুন":"প্রত্যাখ্যান করুন";
+   }
+   return;
+  }
 
-    if(!reply)return alert("উত্তর লিখুন।");
+  const replyBtn=e.target.closest('[data-reply-id]');
+  if(replyBtn){
+   const id=Number(replyBtn.dataset.replyId);
+   const input=$('#reply-'+id);
+   const reply=input?.value.trim();
 
-    button.disabled=true;
-    button.textContent="পাঠানো হচ্ছে...";
+   if(!reply)return alert("উত্তর লিখুন।");
 
-    try{
-     const res=await fetch(PORTAL+"/api/admin/reply",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({adminKey,id,reply})
-     });
+   replyBtn.disabled=true;
+   replyBtn.textContent="পাঠানো হচ্ছে...";
 
-     const result=await res.json();
+   try{
+    const res=await fetch(PORTAL+"/api/admin/reply",{
+     method:"POST",
+     headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({adminKey,id,reply})
+    });
 
-     if(!res.ok)
-      throw new Error(result.error||"উত্তর পাঠানো যায়নি");
+    const result=await res.json();
 
-     alert("উত্তর পাঠানো হয়েছে।");
-     await loadRequests();
+    if(!res.ok)
+     throw new Error(result.error||"উত্তর পাঠানো যায়নি");
 
-    }catch(error){
-     alert(error.message);
+    alert("উত্তর পাঠানো হয়েছে।");
+    closeDetails();
+    await loadRequests();
 
-     button.disabled=false;
-     button.textContent="উত্তর পাঠান";
-    }
-   };
-  });
- }
+   }catch(error){
+    alert(error.message);
+    replyBtn.disabled=false;
+    replyBtn.textContent="উত্তর পাঠান";
+   }
+  }
+ });
 
  if(searchBox){
   searchBox.addEventListener('input',()=>{
@@ -2180,21 +2256,46 @@ window.syncTenantPortal=syncTenantPortal;
 
  $$('[data-correction-tab]').forEach(button=>{
   button.onclick=()=>{
-   switchCorrectionTab(button.dataset.correctionTab);
+   const tab=button.dataset.correctionTab;
+
+   if($('#newCorrectionRequests'))
+    $('#newCorrectionRequests').hidden=tab!=='new';
+
+   if($('#resolvedCorrectionRequests'))
+    $('#resolvedCorrectionRequests').hidden=tab!=='resolved';
+
+   $$('[data-correction-tab]').forEach(b=>{
+    b.classList.toggle('active',b.dataset.correctionTab===tab);
+   });
   };
  });
 
  if(refreshButton)
   refreshButton.onclick=loadRequests;
 
- switchCorrectionTab('new');
+ if(window.innerWidth<500){
+  const style=document.createElement('style');
+  style.textContent=`
+   #correctionRequestList .card,
+   #resolvedCorrectionList .card{
+    grid-template-columns:1fr 1fr !important;
+   }
+   #correctionRequestList .card button,
+   #resolvedCorrectionList .card button{
+    width:100%;
+   }
+  `;
+  document.head.appendChild(style);
+ }
+
+ if($('#newCorrectionRequests'))
+  $('#newCorrectionRequests').hidden=false;
+
+ if($('#resolvedCorrectionRequests'))
+  $('#resolvedCorrectionRequests').hidden=true;
+
+ loadRequests();
 })();
-
-
-
- 
-
-
 
 /* ===== সুফিয়া কমপ্লেক্স: সম্পূর্ণ প্রত্যয়ন ব্যবস্থাপনা ===== */
 (function(){
@@ -2221,7 +2322,7 @@ window.syncTenantPortal=syncTenantPortal;
       '"':'&quot;',
       "'":'&#39;'
     }[ch]));
-mm}
+}
 
   function digitsBn(value){
     return String(value ?? '').replace(/\d/g,
