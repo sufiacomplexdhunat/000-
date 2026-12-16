@@ -2393,6 +2393,7 @@ window.syncTenantPortal=syncTenantPortal;
 
   /* অনুমোদন / প্রত্যাখ্যান */
   async function sendDecision(id, decision) {
+   console.log("Decision ID:", id, "Decision:", decision);
     const question = decision === "approved"
       ? "আবেদনটি অনুমোদন করবেন?"
       : "আবেদনটি প্রত্যাখ্যান করবেন?";
