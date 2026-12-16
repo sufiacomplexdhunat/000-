@@ -2093,11 +2093,16 @@ window.syncTenantPortal=syncTenantPortal;
       background:white;
     `;
 
-    if (refreshButton && refreshButton.parentNode) {
-      refreshButton.parentNode.insertBefore(searchBox, refreshButton);
-    } else {
-      page.insertBefore(searchBox, page.firstChild);
-    }
+    const subNav = page.querySelector("#correctionSubNav");
+
+if (subNav && subNav.parentNode) {
+  subNav.parentNode.insertBefore(
+    searchBox,
+    subNav.nextSibling
+  );
+} else {
+  page.insertBefore(searchBox, page.firstChild);
+}
   }
 
   searchBox.addEventListener("input", () => {
