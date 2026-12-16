@@ -2499,7 +2499,7 @@ window.syncTenantPortal=syncTenantPortal;
   }
 
   showCorrectionTab("new");
-  loadRequests();
+ 
 })();
 
 /* ===== সুফিয়া কমপ্লেক্স: সম্পূর্ণ প্রত্যয়ন ব্যবস্থাপনা ===== */
