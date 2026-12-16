@@ -303,7 +303,6 @@ function backToRegisterChoices(){
 
  if($('#registerSearch'))$('#registerSearch').value='';
 }
-
 /* নির্বাচিত রেজিস্টারের তালিকা */
 function renderRegisters(){
  if(!$('#shopRegisterList')||!$('#houseRegisterList'))return;
@@ -589,7 +588,8 @@ function printRegister(type){
   let historyRows=history.map(p=>`
    <tr>
     <td>${esc(p.date||'—')}</td>
-    <td>${esc(p.receiptNo||'—')}</td>
+    <td>${esc(p.receiptNo||'—')}
+    }</td>
     <td>${esc(p.month||'—')}</td>
     <td>${money(p.amount)}</td>
    </tr>
@@ -822,493 +822,195 @@ function printTenantDetails(id){
   <p>ঠিকানা: ${esc(t.address||'—')}</p>
   <p>জাতীয় পরিচয়পত্র: ${esc(t.nid||'—')}</p>
   <p>মিটার নম্বর: ${esc(t.meterNo||'—')}</p>
-  <p>${type==='shop'?'রুম':'বাসা'} নম্বর: ${esc(room(t))}</p>
-  <p>মাসিক ভাড়া: ${money(t.rent)}</p>
-  <p>জামানত: ${money(t.deposit)}</p>
-  ${type==='shop'?`<p>মেয়াদ: ${esc(t.term||'—')}</p>`:''}
-  <p>হিসাবের অবস্থা: ${t.active===false?'বন্ধ':'চালু'}</p>
+  <p>${type==='shop'?'রুম':'বাসা'} নম্বর:
+  <button id="confirmPaymentDate">ঠিক আছে</button>
+   </div>
+  </div>
+ `;
 
-  <h3>হিসাবের সারাংশ</h3>
-  <p>মোট বিল: ${money(b.charge+waiversTotal(id))}</p>
-  <p>মোট আদায়: ${money(b.paid)}</p>
-  <p>মোট বকেয়া: ${money(Math.max(0,b.due))}</p>
+ document.body.appendChild(wrap);
 
-  <h3>বিলের ইতিহাস</h3>
-  <table>
-   <tr><th>মাস</th><th>বিবরণ</th><th>বিল</th><th>আদায়</th><th>বকেয়া</th></tr>
-   ${billRows||'<tr><td colspan="5">কোনো বিল নেই</td></tr>'}
-  </table>
+ $('#paymentDatePicker',wrap).value=localToday();
+ $('#paymentReceiptNo',wrap).value=nextReceiptNo();
 
-  <h3>আদায় ও রসিদের ইতিহাস</h3>
-  <table>
-   <tr><th>তারিখ</th><th>রসিদ নম্বর</th><th>মাস</th><th>আদায়</th></tr>
-   ${paymentRows||'<tr><td colspan="4">কোনো আদায় নেই</td></tr>'}
-  </table>
- `);
+ $('#cancelPaymentDate',wrap).onclick=()=>wrap.remove();
+
+ $('#confirmPaymentDate',wrap).onclick=()=>{
+  const date=$('#paymentDatePicker',wrap).value;
+  const receiptNo=$('#paymentReceiptNo',wrap).value.trim();
+
+  if(!date||!receiptNo){
+   alert('তারিখ ও রসিদ নম্বর দিন।');
+   return;
+  }
+
+  wrap.remove();
+
+  db.payments.push({
+   id:uid(),
+   tenant:t.id,
+   charge:c.id,
+   date,
+   receiptNo,
+   month:c.month,
+   amount:n,
+   type:'ভাড়া'
+  });
+
+  save();
+  renderBills();
+  printReceipt(db.payments[db.payments.length-1].id);
+ };
 }
 
-/* ===== প্রিন্ট ===== */
-function printHTML(html){
- let w=window.open('','_blank');
+function printReceipt(id){
+ let p=db.payments.find(x=>x.id===id);
+ if(!p)return;
 
- if(!w){
-  alert('প্রিন্ট উইন্ডো খুলতে অনুমতি দিন। Chrome-এর Pop-ups অনুমতি চালু করে আবার চেষ্টা করুন।');
-  return;
- }
+ let t=findTenant(p.tenant);
+ if(!t)return;
 
- w.document.open();
+ const token=p.qrToken||p.qr_token||'';
+ const verifyUrl=token
+  ?`${location.origin}${location.pathname}?receipt=${encodeURIComponent(token)}`
+  :'';
 
- w.document.write(`<!doctype html>
- <html lang="bn">
- <head>
- <meta charset="utf-8">
- <meta name="viewport" content="width=device-width,initial-scale=1">
- <title>সুফিয়া কমপ্লেক্স - প্রিন্ট</title>
- <style>
- @page{size:A4;margin:12mm}
- *{box-sizing:border-box}
- body{font-family:system-ui,'Noto Sans Bengali',sans-serif;padding:0;color:#111}
- .receipt-paper{border:1px solid #333;padding:12px;height:125mm;margin-bottom:3mm;page-break-inside:avoid}
- .receipt-paper h3{text-align:center}
- .receipt-layout{display:grid;grid-template-columns:minmax(0,1fr) 30mm;gap:5mm;align-items:center;min-height:82mm}
- .receipt-details{min-width:0}
- .receipt-qr{width:28mm;height:28mm;object-fit:contain;justify-self:center}
- table{width:100%;border-collapse:collapse;font-size:12px}
- td,th{border:1px solid #777;padding:6px;text-align:left}
- h2{text-align:center}
- @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
- </style>
- </head>
- <body>${html}</body>
- </html>`);
+ const qr=verifyUrl
+  ?`<img class="receipt-qr" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(verifyUrl)}" alt="QR">`
+  :'';
 
- w.document.close();
- w.focus();
+ const copy=`
+  <div class="receipt-paper">
+   <h3>সুফিয়া কমপ্লেক্স</h3>
+   <p style="text-align:center">ধুনট, বগুড়া।</p>
+   <h3>ভাড়া আদায়ের রসিদ</h3>
+   <p>রসিদ নম্বর: ${esc(p.receiptNo||'—')}</p>
+   <p>তারিখ: ${esc(p.date||'—')}</p>
+   <div class="receipt-layout">
+    <div class="receipt-details">
+     <p>নাম: ${esc(t.name||'—')}</p>
+     <p>হিসাব নম্বর: ${esc(t.accountNo||'—')}</p>
+     <p>রুম/বাসা: ${esc(room(t))}</p>
+     <p>মাস: ${esc(p.month||'—')}</p>
+     <p>আদায়ের পরিমাণ: ${money(p.amount)}</p>
+     <p>এই রসিদটি ভাড়াটিয়া পোর্টাল হতে তৈরি, কোন স্বাক্ষর প্রয়োজন নেই</p>
+    </div>
+    ${qr}
+   </div>
+  </div>
+ `;
 
- const imgs=[...w.document.images];
-
- Promise.all(imgs.map(img=>img.complete
-  ?Promise.resolve()
-  :new Promise(resolve=>{
-   img.onload=resolve;
-   img.onerror=resolve;
-   setTimeout(resolve,5000);
-  })
- )).then(()=>{
-  try{if(!w.closed)w.print()}catch(e){}
- });
+ printHTML(copy+copy);
 }
 
-function printTenant(id){
+/* ===== অগ্রিম ভাড়া ===== */
+function addAdvance(id){
  let t=findTenant(id);
  if(!t)return;
 
+ const amount=Number(prompt('অগ্রিম ভাড়ার পরিমাণ লিখুন'));
+ if(!amount||amount<=0)return;
+
+ const date=localToday();
+ const month=monthNow();
+
+ db.payments.push({
+  id:uid(),
+  tenant:id,
+  date,
+  receiptNo:nextReceiptNo(),
+  month,
+  amount,
+  type:'অগ্রিম'
+ });
+
+ save();
+ profile(id);
+ alert('অগ্রিম ভাড়া সংরক্ষণ হয়েছে।');
+}
+
+/* ===== হিসাব বিবরণী ===== */
+function showStatementFor(id){
+ let t=findTenant(id);
+ if(!t)return;
+
+ let charges=db.charges.filter(c=>c.tenant===id);
+ let payments=db.payments.filter(p=>p.tenant===id);
+
+ let totalBill=charges.reduce((s,c)=>s+Number(c.amount||0),0);
+ let totalPaid=payments.reduce((s,p)=>s+Number(p.amount||0),0);
+
  printHTML(`
-  <h2>ভাড়াটিয়ার তথ্য</h2>
+  <h2>সুফিয়া কমপ্লেক্স</h2>
+  <h3 style="text-align:center">সম্পূর্ণ হিসাব বিবরণী</h3>
   <p>নাম: ${esc(t.name)}</p>
   <p>হিসাব নম্বর: ${esc(t.accountNo||'—')}</p>
-  <p>মিটার নম্বর: ${esc(t.meterNo||'—')}</p>
-  <p>রুম/বাসা: ${esc(room(t))}</p>
-  <p>পিতার নাম: ${esc(t.fatherName||'—')}</p>
-  <p>মোবাইল: ${esc(t.phone||'—')}</p>
-  <p>ঠিকানা: ${esc(t.address||'—')}</p>
-  <p>এনআইডি: ${esc(t.nid||'—')}</p>
-  <p>মাসিক ভাড়া: ${money(t.rent)}</p>
-  <p>জামানত: ${money(t.deposit)}</p>
+  <p>মোট বিল: ${money(totalBill)}</p>
+  <p>মোট আদায়: ${money(totalPaid)}</p>
+  <p>বকেয়া: ${money(Math.max(0,totalBill-totalPaid))}</p>
  `);
 }
 
-function printTenantList(){
- let rows=activeTenants().map((t,i)=>`
-  <tr>
-   <td>${i+1}</td>
-   <td>${esc(t.name)}</td>
-   <td>${esc(t.accountNo||'—')}</td>
-   <td>${esc(room(t))}</td>
-   <td>${esc(t.phone||'—')}</td>
-   <td>${money(t.rent)}</td>
-   <td>${t.active===false?'বন্ধ':'চালু'}</td>
-  </tr>
- `).join('');
+/* ===== রিপোর্ট ===== */
+function renderReports(){
+ const host=$('#reportList');
+ if(!host)return;
+
+ const selected=$('#reportMonth')?.value||monthNow();
+
+ const payments=db.payments.filter(p=>
+  String(p.month||'').slice(0,7)===selected&&p.type==='ভাড়া'
+ ).sort((a,b)=>
+  String(a.date||'').localeCompare(String(b.date||''))
+ );
+
+ const total=payments.reduce((s,p)=>s+Number(p.amount||0),0);
+
+ host.innerHTML=`
+  <div class="card">
+   <h3>মাসিক আদায় রিপোর্ট</h3>
+   <p>মাস: ${esc(selected)}</p>
+   <p>মোট আদায়: <b>${money(total)}</b></p>
+   <button type="button" onclick="printMonthlyReport('${selected}')">প্রিন্ট</button>
+  </div>
+  ${payments.map(p=>`
+   <div class="bill">
+    ${esc(tname(p.tenant))} —
+    ${esc(p.receiptNo||'—')} —
+    ${money(p.amount)}
+   </div>
+  `).join('')||'<p>এই মাসে কোনো আদায় নেই।</p>'}
+ `;
+}
+
+function printMonthlyReport(month){
+ const payments=db.payments.filter(p=>
+  String(p.month||'').slice(0,7)===month&&p.type==='ভাড়া'
+ );
+
+ const total=payments.reduce((s,p)=>s+Number(p.amount||0),0);
 
  printHTML(`
-  <h2 style="text-align:center">সুফিয়া কমপ্লেক্স — ভাড়াটিয়া তালিকা</h2>
+  <h2>সুফিয়া কমপ্লেক্স</h2>
+  <h3 style="text-align:center">মাসিক আদায় রিপোর্ট</h3>
+  <p>মাস: ${esc(month)}</p>
+  <p>মোট আদায়: ${money(total)}</p>
   <table>
-   <tr>
-    <th>ক্রম</th><th>নাম</th><th>হিসাব</th><th>রুম</th>
-    <th>মোবাইল</th><th>ভাড়া</th><th>অবস্থা</th>
-   </tr>
-   ${rows}
+   <tr><th>তারিখ</th><th>হিসাব</th><th>নাম</th><th>রসিদ</th><th>পরিমাণ</th></tr>
+   ${payments.map(p=>{
+    const t=findTenant(p.tenant);
+    return `<tr>
+     <td>${esc(p.date||'—')}</td>
+     <td>${esc(t?.accountNo||'—')}</td>
+     <td>${esc(t?.name||'—')}</td>
+     <td>${esc(p.receiptNo||'—')}</td>
+     <td>${money(p.amount)}</td>
+    </tr>`;
+   }).join('')}
   </table>
  `);
 }
-
-/* ===== রসিদ ===== */
-function nextReceiptNo(){
- db.receiptSeq=(Number(db.receiptSeq)||0)+1;
- return 'A '+String(db.receiptSeq).padStart(3,'0');
-}
-
-function localToday(){
- let d=new Date();
-
- return d.getFullYear()+'-'+
-  String(d.getMonth()+1).padStart(2,'0')+'-'+
-  String(d.getDate()).padStart(2,'0');
-}
-
-function renderBills(){
- if(!document.getElementById('rentCollectionPanels')){
-  const host=document.getElementById('billList');
-  if(!host)return;
-
-  host.outerHTML=`
-   <div id="rentCollectionPanels">
-    <div class="card">
-     <label>হিসাব নম্বর দিয়ে খুঁজুন
-      <input id="collectionSearch" type="search" placeholder="হিসাব নম্বর লিখুন">
-     </label>
-    </div>
-    <div class="card">
-     <h3>বিগত মাসের বকেয়া</h3>
-     <div id="pastDueList"></div>
-    </div>
-    <div class="card">
-     <h3>চলতি মাসের বকেয়া</h3>
-     <div id="currentDueList"></div>
-    </div>
-   </div>
-  `;
-
-  $('#collectionSearch').addEventListener('input',renderBills);
- }
-
- const q=($('#collectionSearch')?.value||'').trim().toLowerCase();
- const currentMonth=monthNow();
-
- const unpaid=db.charges.map(c=>{
-  const tenant=findTenant(c.tenant);
-
-  return {
-   ...c,
-   paid:billPaid(c),
-   waived:waived(c),
-   account:tenant?.accountNo||'',
-   archived:tenant?.archived===true,
-   active:tenant?.active!==false
-  };
- }).filter(c=>
-  !c.archived&&c.active&&
-  Number(c.amount)>c.paid+c.waived&&
-  (!q||String(c.account).toLowerCase().includes(q))
- );
-
- const past=unpaid.filter(c=>c.month<currentMonth);
- const current=unpaid.filter(c=>c.month===currentMonth);
-
- const card=c=>`
-  <div class="bill">
-   <div class="row">
-    <div>
-     <b>${esc(tname(c.tenant))}</b>
-     <div>
-      হিসাব: ${esc(c.account||'—')} |
-      ${esc(c.month||'—')} |
-      ${esc(c.type||'ভাড়া')} |
-      বিল ${money(c.amount)} |
-      ছাড় ${money(c.waived)} |
-      বাকি ${money(Number(c.amount)-c.paid-c.waived)}
-     </div>
-    </div>
-    <button class="smallbtn" onclick="collect('${c.id}')">আদায়</button>
-   </div>
-  </div>
- `;
-
- $('#pastDueList').innerHTML=past.map(card).join('')||
-  '<p>বিগত মাসের কোনো বকেয়া নেই।</p>';
-
- $('#currentDueList').innerHTML=current.map(card).join('')||
-  '<p>চলতি মাসের কোনো বকেয়া নেই।</p>';
-}
-
-function collect(id){
- let c=db.charges.find(x=>x.id===id);
- if(!c)return;
-
- let t=findTenant(c.tenant);
-
- if(!t||t.active===false||t.archived)
-  return alert('এই হিসাবটি বন্ধ আছে।');
-
- let left=Number(c.amount)-billPaid(c)-waived(c);
- let n=Number(prompt(`আদায়ের পরিমাণ লিখুন (সর্বোচ্চ ${left})`,left));
-
- if(!n||n<=0||n>left)return;
-
- let wrap=document.createElement('div');
-
- wrap.style.cssText='position:fixed;inset:0;background:#0008;z-index:9999;display:grid;place-items:center;padding:16px';
-
- wrap.innerHTML=`
-  <div style="background:white;color:#17251c;padding:22px;border-radius:12px;width:min(360px,100%)">
-   <h3>রসিদের তারিখ ও নম্বর</h3>
-   <label>তারিখ
-    <input id="paymentDatePicker" type="date" style="display:block;width:100%;padding:12px;margin:10px 0">
-   </label>
-   <label>রসিদ নম্বর
-    <input id="paymentReceiptNo" type="text" style="display:block;width:100%;padding:12px;margin:10px 0">
-   </label>
-   <div class="actions">
-    <button id="cancelPaymentDate" class="secondary">বাতিল</button>
-    <button id="confirmPaymentDate">নিশ্চিত</button>
-   </div>
-  </div>
- `;
-
- document.body.append(wrap);
-
- let picker=wrap.querySelector('#paymentDatePicker');
- let ri=wrap.querySelector('#paymentReceiptNo');
-
- picker.value=localToday();
- ri.value='A '+String((Number(db.receiptSeq)||0)+1).padStart(3,'0');
-
- wrap.querySelector('#cancelPaymentDate').onclick=()=>wrap.remove();
-
- wrap.querySelector('#confirmPaymentDate').onclick=()=>{
-  if(!picker.value||!ri.value.trim())
-   return alert('তারিখ ও রসিদ নম্বর দিন');
-
-  let no=ri.value.trim();
-  let m=no.match(/^A\s*(\d+)$/i);
-
-  if(m)db.receiptSeq=Math.max(Number(db.receiptSeq)||0,Number(m[1]));
-  else db.receiptSeq=(Number(db.receiptSeq)||0)+1;
-
-  let p={
-   id:uid(),
-   tenant:c.tenant,
-   date:picker.value,
-   month:c.month,
-   type:c.type,
-   amount:n,
-   receiptNo:no
-  };
-
-  ensureReceiptQrToken(p);
-  db.payments.push(p);
-
-  wrap.remove();
-  save();
-  printReceipt(p.id);
- };
-}
-
-function submitManualPayment(e){
- e.preventDefault();
-
- let tenant=$('#manualTenant').value;
- let month=$('#manualMonth').value;
- let amount=Number($('#manualAmount').value);
- let date=$('#manualDate').value;
- let customNo=$('#manualReceiptNo').value.trim();
-
- let t=findTenant(tenant);
-
- if(!t||t.archived||t.active===false)
-  return alert('চালু ভাড়াটিয়া নির্বাচন করুন।');
-
- if(!month||!date||!Number.isFinite(amount)||amount<=0)
-  return alert('সব তথ্য সঠিকভাবে দিন');
-
- let c=db.charges.find(x=>
-  x.tenant===tenant&&x.month===month&&x.type==='ভাড়া'
- );
-
- if(!c){
-  if(Number(t.rent||0)<=0)
-   return alert('এই ভাড়াটিয়ার মাসিক ভাড়া নির্ধারণ করা নেই।');
-
-  c={
-   id:uid(),
-   tenant,
-   month,
-   type:'ভাড়া',
-   amount:Number(t.rent)
-  };
-
-  db.charges.push(c);
- }
-
- let left=Number(c.amount)-billPaid(c)-waived(c);
-
- if(left<=0)return alert('নির্বাচিত মাসের ভাড়া সম্পূর্ণ আদায় হয়েছে।');
-
- if(amount>left)
-  return alert('আদায়ের পরিমাণ বকেয়া '+money(left)+' টাকার বেশি হতে পারবে না।');
-
- let no=customNo||('A '+String((Number(db.receiptSeq)||0)+1).padStart(3,'0'));
- let m=no.match(/^A\s*(\d+)$/i);
-
- if(m)db.receiptSeq=Math.max(Number(db.receiptSeq)||0,Number(m[1]));
- else if(!customNo)db.receiptSeq=(Number(db.receiptSeq)||0)+1;
-
- let payment={
-  id:uid(),
-  tenant,
-  date,
-  month,
-  type:'ভাড়া',
-  amount,
-  receiptNo:no
- };
-
- ensureReceiptQrToken(payment);
- db.payments.push(payment);
-
- $('#manualPaymentForm').reset();
- $('#manualMonth').value=monthNow();
- $('#manualDate').value=localToday();
-
- save();
-
- alert('ম্যানুয়াল ভাড়া আদায় সংরক্ষণ হয়েছে।');
- printReceipt(payment.id);
-}
-
-function deleteReceipt(id){
- let p=db.payments.find(x=>x.id===id);
-
- if(!p||!confirm(`রসিদ ${p.receiptNo} মুছে আদায়ের তথ্যও মুছে ফেলবেন?`))return;
-
- db.payments=db.payments.filter(x=>x.id!==id);
- save();
-}
-
-function renderReceipts(){
- if(!$('#receiptList'))return;
-
- let q=($('#receiptSearch')?.value||'').toLowerCase();
-
- $('#receiptList').innerHTML=[...db.payments].reverse()
- .filter(p=>(p.receiptNo+' '+tname(p.tenant)).toLowerCase().includes(q))
- .map(p=>`
-  <div class="receipt">
-   <div class="row">
-    <div>
-     <b>রসিদ নং ${esc(p.receiptNo)}</b>
-     <div>${esc(tname(p.tenant))} | ${esc(p.date)} | ${money(p.amount)}</div>
-    </div>
-    <div>
-     <button class="smallbtn" onclick="printReceipt('${p.id}')">পুনরায় প্রিন্ট</button>
-     <button class="smallbtn danger" onclick="deleteReceipt('${p.id}')">মুছুন</button>
-    </div>
-   </div>
-  </div>
- `).join('')||'<p>কোনো রসিদ পাওয়া যায়নি।</p>';
-}
-
-/* টাকার পরিমাণ কথায় */
-function amountInBanglaWords(value){
- let n=Math.floor(Math.abs(Number(value)||0));
-
- if(n===0)return'শূন্য';
-
- const a=[
-  '','এক','দুই','তিন','চার','পাঁচ','ছয়','সাত','আট','নয়',
-  'দশ','এগারো','বারো','তেরো','চৌদ্দ','পনেরো','ষোলো','সতেরো',
-  'আঠারো','উনিশ','বিশ','একুশ','বাইশ','তেইশ','চব্বিশ','পঁচিশ',
-  'ছাব্বিশ','সাতাশ','আটাশ','ঊনত্রিশ','ত্রিশ','একত্রিশ','বত্রিশ',
-  'তেত্রিশ','চৌত্রিশ','পঁয়ত্রিশ','ছত্রিশ','সাঁইত্রিশ','আটত্রিশ',
-  'ঊনচল্লিশ','চল্লিশ','একচল্লিশ','বিয়াল্লিশ','তেতাল্লিশ',
-  'চুয়াল্লিশ','পঁয়তাল্লিশ','ছেচল্লিশ','সাতচল্লিশ','আটচল্লিশ',
-  'ঊনপঞ্চাশ','পঞ্চাশ','একান্ন','বাহান্ন','তিপ্পান্ন','চুয়ান্ন',
-  'পঞ্চান্ন','ছাপ্পান্ন','সাতান্ন','আটান্ন','ঊনষাট','ষাট',
-  'একষট্টি','বাষট্টি','তেষট্টি','চৌষট্টি','পঁয়ষট্টি','ছেষট্টি',
-  'সাতষট্টি','আটষট্টি','ঊনসত্তর','সত্তর','একাত্তর','বাহাত্তর',
-  'তিয়াত্তর','চুয়াত্তর','পঁচাত্তর','ছিয়াত্তর','সাতাত্তর',
-  'আটাত্তর','ঊনআশি','আশি','একাশি','বিরাশি','তিরাশি',
-  'চুরাশি','পঁচাশি','ছিয়াশি','সাতাশি','আটাশি','ঊননব্বই',
-  'নব্বই','একানব্বই','বিরানব্বই','তিরানব্বই','চুরানব্বই',
-  'পঁচানব্বই','ছিয়ানব্বই','সাতানব্বই','আটানব্বই','নিরানব্বই'
- ];
-
- let out=[];
-
- for(let [v,l] of [
-  [10000000,'কোটি'],
-  [100000,'লক্ষ'],
-  [1000,'হাজার'],
-  [100,'শত']
- ]){
-  if(n>=v){
-   let q=Math.floor(n/v);
-   out.push(q<100?a[q]:String(q));
-   out.push(l);
-   n%=v;
-  }
- }
-
- if(n)out.push(a[n]||String(n));
-
- return out.join(' ');
-}
-
-function ensureReceiptQrToken(p){
- if(!p.qrToken){
-  const bytes=new Uint8Array(24);
-  crypto.getRandomValues(bytes);
-
-  p.qrToken=Array.from(bytes,b=>
-   b.toString(16).padStart(2,'0')
-  ).join('');
- }
-
- return p.qrToken;
-}
-
-const SUFIA_PORTAL_URL=
- "https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
-
-function receiptMarkup(p,copy){
- let t=findTenant(p.tenant)||{};
- let [y,m]=String(p.month||'').split('-');
-
- let months=[
-  'জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন',
-  'জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'
- ];
-
- let monthLabel=(months[Number(m)-1]||p.month)+' '+(y||'');
- let token=ensureReceiptQrToken(p);
-
- localStorage.setItem(KEY,JSON.stringify(db));
-
- let receiptUrl=SUFIA_PORTAL_URL+'/?receipt='+encodeURIComponent(token);
-
- let qrUrl='https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data='+encodeURIComponent(receiptUrl);
-
- return `
-  <div class="receipt-paper">
-   <h3>সুফিয়া কমপ্লেক্স</h3>
-   <p style="text-align:center;margin-top:-8px">ধুনট, বগুড়া</p>
-   <p style="text-align:center">ভাড়া আদায়ের রসিদ — ${copy}</p>
-   <hr>
-   <div class="receipt-layout">
-    <div class="receipt-details">
-     <p>রসিদ নং: ${esc(p.receiptNo)} | তারিখ: ${esc(p.date)}</p>
-     <p>ভাড়াটিয়া: ${esc(t.name||'')}</p>
-     <p>হিসাব: ${esc(t.accountNo||'—')} | রুম: ${esc(room(t))}</p>
-     <p>মাস: ${esc(monthLabel)} | বিবরণ: ${esc(p.type)}</p>
-     <p>আদায়কৃত টাকা: <b>${money(p.amount)}</b></p>
-     <p>কথায়: <b>${amountInBanglaWords(p.amount)} টাকা মাত্র</b></p>
-     
-     <p>গ্রহণকারীর স্বাক্ষর: __________________</p>
-    </div>
-    <img class="receipt-qr" src="${qrUrl}" alt="রসিদ যাচাই QR কোড">
-   </div>
-  </div>
+</div>
  `;
 }
 
@@ -1866,10 +1568,6 @@ async function syncTenantPortal(){
 
 window.syncTenantPortal=syncTenantPortal;
 
-
-
-
-
 /* ===== সংশোধনের আবেদন ব্যবস্থাপনা ===== */
 (function () {
   const PORTAL = "https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev";
@@ -1883,7 +1581,7 @@ window.syncTenantPortal=syncTenantPortal;
   const tabButtons = [...page.querySelectorAll("[data-correction-tab]")];
 
   let cachedRequests = [];
-  let adminKey = "";
+ let adminKey = "";
   let loading = false;
   let searchText = "";
 
@@ -2142,7 +1840,7 @@ window.syncTenantPortal=syncTenantPortal;
     };
 
     modal.addEventListener("click", e => {
-      if (e.target === modal) modal.style.display = "none";
+     if (e.target === modal) modal.style.display = "none";
     });
   }
 
@@ -2377,7 +2075,7 @@ window.syncTenantPortal=syncTenantPortal;
 
       cachedRequests = Array.isArray(data.requests)
         ? data.requests
-        : [];
+       : [];
 
       adminKey = key;
       renderRequests();
@@ -2491,13 +2189,6 @@ window.syncTenantPortal=syncTenantPortal;
   showCorrectionTab("new");
   loadRequests();
 })();
-
-
-
-        
-
-    
-        
 
 /* ===== সুফিয়া কমপ্লেক্স: সম্পূর্ণ প্রত্যয়ন ব্যবস্থাপনা ===== */
 (function(){
@@ -2631,377 +2322,122 @@ window.syncTenantPortal=syncTenantPortal;
   // ===== হিসাব নম্বর দিয়ে ভাড়াটিয়া খোঁজা =====
 
   $c('certSearchInput').addEventListener('input', function(){
-    const q = bnToEn(this.value.trim());
-    const box = $c('certSearchResults');
-
-    selectedTenantId = '';
-    $c('certSelectedTenant').hidden = true;
-    $c('certMemoArea').hidden = true;
-
-    if(!q){
-      box.innerHTML = '';
-      return;
-    }
-
-    const matches = db.tenants
-      .filter(t => !t.archived &&
-        bnToEn(String(accountNumber(t))).includes(q))
-      .sort((a,b) =>
-        Number(accountNumber(a)) - Number(accountNumber(b))
-      );
-
-    if(!matches.length){
-      box.innerHTML =
-        '<p class="muted">কোনো ভাড়াটিয়া পাওয়া যায়নি।</p>';
-      return;
-    }
-
-    box.innerHTML = matches.map(t => `
-      <button type="button"
-        data-cert-tenant="${clean(t.id)}"
-        class="secondary"
-        style="display:block;width:100%;margin:5px 0;text-align:left">
-        হিসাব নম্বর: ${clean(bnAccount(t))}
-        — ${clean(t.name)}
-      </button>
-    `).join('');
-  });
-
-  $c('certSearchResults').addEventListener('click', function(e){
-    const btn = e.target.closest('[data-cert-tenant]');
-    if(!btn) return;
-
-    const t = getTenant(btn.dataset.certTenant);
-    if(!t) return;
-
-    selectedTenantId = t.id;
-
-    $c('certSelectedTenant').hidden = false;
-    $c('certSelectedTenant').innerHTML = `
-      <b>নির্বাচিত ভাড়াটিয়া</b>
-      <p>নাম: ${clean(t.name)}</p>
-      <p>পিতার নাম: ${clean(fatherNameOf(t))}</p>
-      <p>হিসাব নম্বর: ${clean(bnAccount(t))}</p>
-      <p>বাসা/রুম নম্বর: ${clean(room(t))}</p>
-    `;
-
-    $c('certMemoArea').hidden = false;
-    $c('certSearchInput').value = String(accountNumber(t));
-    $c('certSearchResults').innerHTML = '';
-    $c('certMemo').value = '';
-    $c('certDate').value = localToday();
-
-    renderLastMemo();
-  });
-
-  // ===== নতুন প্রত্যয়ন তৈরি =====
-
-  $c('createCertBtn').addEventListener('click', function(){
-    const t = getTenant(selectedTenantId);
-    if(!t) return alert('আগে ভাড়াটিয়া নির্বাচন করুন।');
-
-    const memo = $c('certMemo').value.trim();
-    const date = $c('certDate').value;
-
-    if(!memo) return alert('স্মারক নম্বর লিখুন।');
-    if(!date) return alert('প্রত্যয়ন প্রদানের তারিখ নির্বাচন করুন।');
-
-    if(findCertificate(memo)){
-      return alert('এই স্মারক নম্বর দিয়ে আগে প্রত্যয়ন তৈরি করা হয়েছে।');
-    }
-
-    const due = Math.max(
-      0, Number(totals(t.id).due) || 0
-    );
-
-    const dueText = due <= 0
-      ? 'প্রতিষ্ঠানের সংরক্ষিত হিসাব অনুযায়ী তাঁর ভাড়া পরিশোধিত রয়েছে এবং কোনো বকেয়া নেই।'
-      : 'প্রতিষ্ঠানের হিসাব অনুযায়ী তাঁর ' +
-        digitsBn(due.toFixed(2)) +
-        ' টাকা ভাড়া বকেয়া রয়েছে।';
-
-    const record = {
-      id: Date.now(),
-      memo: memo,
-      date: date,
-      tenantId: t.id,
-      tenantName: t.name || '',
-      fatherName: fatherNameOf(t),
-      accountNo: bnAccount(accountNumber(t)),
-      roomNo: room(t) || '',
-      dueText: dueText,
-      status: 'বৈধ'
-    };
-
-    db.certificates.push(record);
-    db.certificateLastMemo = memo;
-
-    saveCertificates();
-    renderLastMemo();
-    renderIssued();
-
-    printCertificate(record);
-  });
-
-  
-  // ===== প্রত্যয়নপত্র প্রিন্ট =====
-
-  function printCertificate(rec){
-    const d = dateBn(rec.date);
-    const memoText = String(rec.memo ?? '').trim();
-    const accountText = String(rec.accountNo ?? '').trim();
-
-    const qrText =
-      'স্মারক নম্বর: ' + memoText + '\n' +
-      'প্রত্যয়ন প্রদানের তারিখ: ' + d + '\n' +
-      'ভাড়াটিয়ার নাম: ' + String(rec.tenantName ?? '') + '\n' +
-      'হিসাব নম্বর: ' + accountText;
-
-    const qrUrl =
-      'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=2&data=' +
-      encodeURIComponent(qrText);
-
-    const html = `
-      <div style="
-        font-family:Arial,'Noto Sans Bengali',sans-serif;
-        color:#000;
-        position:relative;
-        min-height:267mm;
-        padding:12mm 5mm 42mm;
-        box-sizing:border-box;
-      ">
-
-        <!-- প্রতিষ্ঠানের নাম ও ঠিকানা -->
-        <div style="
-  text-align:center;
-  line-height:1.4;
-  padding-top:5mm;
-">
-  <div style="
-    font-size:38px;
-    font-weight:bold;
-    margin-bottom:2px;
-  ">
-    সুফিয়া কমপ্লেক্স
-  </div>
-
-  <div style="font-size:16.5px">
-    ধুনট, বগুড়া। মোবা: ০১৩০৯-৪৯৩০৬৯
-  </div>
-
-  <div style="font-size:13">
-    ই-মেইল: sufiacomplexdhunat@gmail.com
-  </div>
-</div>
-
-        <!-- পুরো পৃষ্ঠার প্রস্থজুড়ে দাগ -->
-        <div style="
-          width:100%;
-          border-top:1.8px solid #000;
-          margin-top:10px;
-        "></div>
-
-        <!-- স্মারক নম্বর ও তারিখ -->
-        <div style="
-          display:flex;
-          justify-content:space-between;
-          gap:12px;
-          margin-top:18px;
+   min-width:55mm;
           font-size:15px;
+          line-height:1.7;
         ">
-          <div>স্মারক নম্বর: ${clean(memoText)}</div>
-          <div>তারিখ: ${clean(d)}</div>
-        </div>
-
-        <!-- শিরোনাম -->
-        <h2 style="
-          text-align:center;
-          margin-top:30px;
-          margin-bottom:25px;
-          font-size:23px;
-          text-decoration:underline;
-        ">
-          প্রত্যয়নপত্র
-        </h2>
-
-        <!-- মূল বক্তব্য -->
-        <div style="
-          font-size:17px;
-          line-height:2.1;
-          text-align:justify;
-        ">
-          <p style="text-indent:35px;margin:0">
-            এই মর্মে প্রত্যয়ন করা যাচ্ছে যে,
-            <b>${clean(rec.tenantName || '')}</b>,
-            পিতা: <b>${clean(rec.fatherName || '—')}</b>,
-            হিসাব নম্বর: <b>${clean(accountText || '—')}</b>,
-            সুফিয়া কমপ্লেক্সের একজন নিয়মিত ভাড়াটিয়া।
-            তিনি <b>${clean(rec.roomNo || '—')}</b> নম্বর বাসা/দোকানে
-            ভাড়াটিয়া হিসেবে বসবাস/ব্যবসা পরিচালনা করছেন।
-            ${clean(rec.dueText || '')}
-          </p>
-
-          <p style="text-indent:35px;margin-top:12px">
-            আমি তাঁর সার্বিক মঙ্গল ও উন্নতি কামনা করছি।
-          </p>
-        </div>
-
-        <!-- নিচে বাম পাশে QR কোড -->
-        <div style="
-          position:absolute;
-          left:5mm;
-          bottom:22mm;
-          width:48mm;
-          text-align:center;
-        ">
-          <img src="${qrUrl}" alt="QR Code"
-            style="
-              display:block;
-              width:28mm;
-              height:28mm;
-              object-fit:contain;
-              margin:0 auto;
-            ">
-          <div style="font-size:10px;margin-top:3px;line-height:1.4">
-            QR কোড স্ক্যান করে তথ্য দেখুন
+          <div style="margin-bottom:35px">
+            কর্তৃপক্ষের স্বাক্ষর
           </div>
-        </div>
-
-        <!-- নিচে ডান পাশে কর্তৃপক্ষ -->
-        <div style="
-          position:absolute;
-          right:5mm;
-          bottom:22mm;
-          text-align:center;
-          width:55mm;
-        ">
-          <div style="
-            border-top:1px solid #000;
-            padding-top:6px;
-            font-size:15px;
-          ">
-            কর্তৃপক্ষ
+          <div style="border-top:1px solid #000;padding-top:5px">
+            সুফিয়া কমপ্লেক্স
           </div>
         </div>
 
       </div>
     `;
 
-    printHTML(`
-      <style>
-        @page{size:A4;margin:12mm}
-        html,body{margin:0;padding:0;color:#000!important}
-        *{color:#000!important;box-shadow:none!important}
-        @media print{
-          body{
-            -webkit-print-color-adjust:exact;
-            print-color-adjust:exact;
-          }
-        }
-      </style>
-      ${html}
+    const w = window.open('', '_blank');
+    if(!w) return alert('প্রিন্ট পপআপ চালু করুন।');
+
+    w.document.write(`
+      <!DOCTYPE html>
+      <html lang="bn">
+      <head>
+        <meta charset="UTF-8">
+        <title>প্রত্যয়নপত্র</title>
+        <style>
+          @page { size:A4; margin:0; }
+          body { margin:0; padding:0; }
+        </style>
+      </head>
+      <body>
+        ${html}
+        <script>
+          window.onload = function(){
+            setTimeout(function(){
+              window.print();
+            }, 700);
+          };
+        <\/script>
+      </body>
+      </html>
     `);
+    w.document.close();
   }
 
+  // ===== বিস্তারিত ও পুনরায় প্রিন্ট =====
 
-  // ===== প্রদানকৃত প্রত্যয়ন: বিস্তারিত ও পুনরায় প্রিন্ট =====
+  document.addEventListener('click', function(e){
+    const detail = e.target.closest('[data-cert-detail]');
+    const print = e.target.closest('[data-cert-print]');
 
-  $c('certIssuedSearch').addEventListener('input', renderIssued);
-
-  $c('certIssuedList').addEventListener('click', function(e){
-    const detailBtn = e.target.closest('[data-cert-detail]');
-    const printBtn = e.target.closest('[data-cert-print]');
-
-    if(detailBtn){
-      const c = db.certificates.find(x =>
-        String(x.id) === detailBtn.dataset.certDetail
+    if(detail){
+      const rec = db.certificates.find(c =>
+        String(c.id) === String(detail.dataset.certDetail)
       );
-      if(!c) return;
+      if(!rec) return;
 
-      $c('certIssuedDetails').innerHTML = `
-        <div class="card">
-          <h3>প্রত্যয়নের বিস্তারিত</h3>
-          <p>স্মারক নম্বর: ${clean(c.memo)}</p>
-          <p>প্রত্যয়ন প্রদানের তারিখ: ${dateBn(c.date)}</p>
-          <p>ভাড়াটিয়ার নাম: ${clean(c.tenantName)}</p>
-          <p>পিতার নাম: ${clean(c.fatherName)}</p>
-          <p>হিসাব নম্বর: ${clean(c.accountNo)}</p>
-          <p>বাসা/রুম নম্বর: ${clean(c.roomNo)}</p>
-          <p>${clean(c.dueText || '')}</p>
-          <p>প্রত্যয়নের অবস্থা: <b>বৈধ</b></p>
-          <button type="button"
-            data-detail-print="${clean(c.id)}">
-            প্রিন্ট করুন
-          </button>
-        </div>
-      `;
+      alert(
+        'স্মারক নম্বর: ' + rec.memo +
+        '\nতারিখ: ' + dateBn(rec.date) +
+        '\nভাড়াটিয়ার নাম: ' + rec.tenantName +
+        '\nহিসাব নম্বর: ' + rec.accountNo +
+        '\nবাসা/রুম: ' + rec.roomNo
+      );
     }
 
-    if(printBtn){
-      const c = db.certificates.find(x =>
-        String(x.id) === printBtn.dataset.certPrint
+    if(print){
+      const rec = db.certificates.find(c =>
+        String(c.id) === String(print.dataset.certPrint)
       );
-      if(c) printCertificate(c);
+      if(rec) printCertificate(rec);
     }
-  });
-
-  $c('certIssuedDetails').addEventListener('click', function(e){
-    const btn = e.target.closest('[data-detail-print]');
-    if(!btn) return;
-
-    const c = db.certificates.find(x =>
-      String(x.id) === btn.dataset.detailPrint
-    );
-    if(c) printCertificate(c);
   });
 
   // ===== স্মারক নম্বর দিয়ে প্রত্যয়ন যাচাই =====
 
-  function verifyCertificate(){
+  $c('certVerifyBtn').addEventListener('click', function(){
     const memo = $c('certVerifyMemo').value.trim();
     const result = $c('certVerifyResult');
 
     if(!memo){
-      result.innerHTML = '<p>স্মারক নম্বর লিখুন।</p>';
+      result.innerHTML =
+        '<p class="muted">স্মারক নম্বর লিখুন।</p>';
       return;
     }
 
-    const c = findCertificate(memo);
+    const rec = findCertificate(memo);
 
-    if(!c){
-      result.innerHTML = `
-        <div class="card">
-          <b>কোনো প্রত্যয়ন পাওয়া যায়নি।</b>
-        </div>
-      `;
+    if(!rec){
+      result.innerHTML =
+        '<div class="card">' +
+        '<b>কোনো প্রত্যয়ন পাওয়া যায়নি।</b>' +
+        '</div>';
       return;
     }
 
     result.innerHTML = `
-      <div class="card" style="margin-top:12px">
-        <h3>প্রত্যয়ন যাচাইয়ের ফলাফল</h3>
-        <p>স্মারক নম্বর: <b>${clean(c.memo)}</b></p>
-        <p>প্রত্যয়ন প্রদানের তারিখ: <b>${dateBn(c.date)}</b></p>
-        <p>ভাড়াটিয়ার নাম: <b>${clean(c.tenantName)}</b></p>
-        <p>হিসাব নম্বর: <b>${clean(c.accountNo)}</b></p>
-        <p>বাসা/রুম নম্বর: <b>${clean(c.roomNo)}</b></p>
-        <p>প্রত্যয়নের অবস্থা: <b>বৈধ</b></p>
+      <div class="card">
+        <h3>প্রত্যয়ন পাওয়া গেছে</h3>
+        <p>স্মারক নম্বর: <b>${clean(rec.memo)}</b></p>
+        <p>প্রত্যয়ন প্রদানের তারিখ: ${dateBn(rec.date)}</p>
+        <p>ভাড়াটিয়ার নাম: ${clean(rec.tenantName)}</p>
+        <p>হিসাব নম্বর: ${clean(rec.accountNo)}</p>
+        <p>বাসা/রুম নম্বর: ${clean(rec.roomNo || '—')}</p>
+        <p style="color:green;font-weight:bold">অবস্থা: বৈধ</p>
       </div>
     `;
-  }
-
-  $c('certVerifyBtn').addEventListener(
-    'click', verifyCertificate
-  );
-
-  $c('certVerifyMemo').addEventListener('keydown', function(e){
-    if(e.key === 'Enter'){
-      e.preventDefault();
-      verifyCertificate();
-    }
   });
+
+  $c('certIssuedSearch')?.addEventListener(
+    'input', renderIssued
+  );
 
   renderLastMemo();
   renderIssued();
-
+  showCertTab('new');
 })();
+
+/* ===== অ্যাপ চালু ===== */
+renderAll();
