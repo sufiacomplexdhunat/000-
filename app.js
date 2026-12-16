@@ -1985,21 +1985,30 @@ window.syncTenantPortal=syncTenantPortal;
   }
 
   function isPending(r) {
-    const decision = String(r.decision ?? "").trim().toLowerCase();
+  const decision = String(r.decision ?? "")
+    .trim()
+    .toLowerCase();
 
-    if (decision === "pending") return true;
-    if (decision === "approved" || decision === "rejected") return false;
+  if (decision === "pending") return true;
 
-    const status = String(r.status ?? "").trim().toLowerCase();
-
-    return [
-      "নতুন",
-      "নতুন আবেদন",
-      "অপেক্ষমাণ",
-      "অপেক্ষমান",
-      "উত্তর দেওয়া হয়েছে"
-    ].includes(status);
+  if (
+    ["approve", "reject", "approved", "rejected"]
+      .includes(decision)
+  ) {
+    return false;
   }
+
+  const status = String(r.status ?? "")
+    .trim()
+    .toLowerCase();
+
+  return [
+    "নতুন",
+    "নতুন আবেদন",
+    "অপেক্ষমাণ",
+    "অপেক্ষমান"
+  ].includes(status);
+}
 
   const cellStyle = `
     border:1px solid #cbd5e1;
