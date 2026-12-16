@@ -1,5 +1,5 @@
 
-const CACHE = 'rent-manager-shell-v14';
+const CACHE = 'rent-manager-shell-v15';
 
 const FILES = [
   './',
