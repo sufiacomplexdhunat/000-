@@ -2453,22 +2453,31 @@ window.syncTenantPortal=syncTenantPortal;
 
   /* ট্যাব পরিবর্তন */
   function showCorrectionTab(tab, shouldScroll = false) {
-    const newPanel = page.querySelector("#newCorrectionRequests");
-    const resolvedPanel = page.querySelector("#resolvedCorrectionRequests");
+  const newPanel = page.querySelector("#newCorrectionRequests");
+  const resolvedPanel = page.querySelector("#resolvedCorrectionRequests");
 
-    if (newPanel) newPanel.classList.toggle("hidden", tab !== "new");
-    if (resolvedPanel) resolvedPanel.classList.toggle("hidden", tab !== "resolved");
-
-    tabButtons.forEach(button => {
-      const active = button.dataset.correctionTab === tab;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-selected", active ? "true" : "false");
-    });
-
-    if (shouldScroll) {
-      page.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+  if (newPanel) {
+    const showNew = tab === "new";
+    newPanel.hidden = !showNew;
+    newPanel.classList.toggle("hidden", !showNew);
   }
+
+  if (resolvedPanel) {
+    const showResolved = tab === "resolved";
+    resolvedPanel.hidden = !showResolved;
+    resolvedPanel.classList.toggle("hidden", !showResolved);
+  }
+
+  tabButtons.forEach(button => {
+    const active = button.dataset.correctionTab === tab;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+
+  if (shouldScroll) {
+    page.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
 
   page.addEventListener("click", event => {
     const detailButton = event.target.closest("[data-correction-detail]");
