@@ -2406,7 +2406,11 @@ window.syncTenantPortal=syncTenantPortal;
       const response = await fetch(PORTAL + "/api/admin/decision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ adminKey: key, id, decision })
+        body: JSON.stringify({
+  adminKey: key,
+  id,
+  decision: decision === "approved" ? "approve" : "reject"
+})
       });
 
       const data = await response.json();
