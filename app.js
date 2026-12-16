@@ -1895,6 +1895,10 @@ window.syncTenantPortal=syncTenantPortal;
     );
   }
 
+  function toBangla(value) {
+    return String(value ?? "").replace(/[0-9]/g, d => bnDigits[Number(d)]);
+  }
+
   function safe(value) {
     return String(value ?? "").replace(/[&<>"']/g, ch => ({
       "&": "&amp;",
@@ -1907,7 +1911,8 @@ window.syncTenantPortal=syncTenantPortal;
 
   function applicationNo(r) {
     const value = r.application_no ?? r.applicationNo ?? r.id ?? "";
-    return digits(value).padStart(3, "0");
+    const number = digits(value).replace(/\D/g, "");
+    return toBangla(number.padStart(3, "0"));
   }
 
   function accountNo(r) {
@@ -1945,11 +1950,11 @@ window.syncTenantPortal=syncTenantPortal;
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return safe(value);
 
-    return d.toLocaleDateString("bn-BD", {
+    return toBangla(d.toLocaleDateString("en-GB", {
       day: "2-digit",
       month: "2-digit",
       year: "numeric"
-    });
+    }));
   }
 
   function fieldLabel(key) {
@@ -1979,7 +1984,6 @@ window.syncTenantPortal=syncTenantPortal;
     return safe(value);
   }
 
-  /* Worker-এর decision ফিল্ডকে অগ্রাধিকার */
   function isPending(r) {
     const decision = String(r.decision ?? "").trim().toLowerCase();
 
@@ -2029,6 +2033,7 @@ window.syncTenantPortal=syncTenantPortal;
         -webkit-overflow-scrolling:touch;
         border:1px solid #cbd5e1;
         border-radius:7px;
+        box-sizing:border-box;
       ">
         <table style="
           border-collapse:collapse;
@@ -2164,25 +2169,21 @@ window.syncTenantPortal=syncTenantPortal;
     const statusText =
       r.status ||
       (r.decision === "approved" ? "অনুমোদিত" :
-       r.decision === "rejected" ? "বাতিল" : "অপেক্ষমাণ");
+       r.decision === "rejected" ? "প্রত্যাখ্যাত" : "অপেক্ষমাণ");
 
     const content = document.querySelector("#correctionDetailContent");
 
     content.innerHTML = `
       <div style="
-        display:grid;
-        grid-template-columns:1fr 1fr;
-        gap:9px;
         font-size:13px;
-        margin-bottom:14px;
+        line-height:1.9;
+        margin-bottom:12px;
       ">
         <div><b>আবেদন নম্বর:</b> ${safe(applicationNo(r))}</div>
         <div><b>হিসাব নম্বর:</b> ${safe(accountNo(r))}</div>
+        <div><b>তারিখ:</b> ${safe(formatDate(r.created_at ?? r.createdAt))}</div>
         <div><b>বিষয়:</b> তথ্য সংশোধন</div>
-        <div><b>তারিখ:</b> ${safe(formatDate(r.created_at))}</div>
-        <div style="grid-column:1/-1">
-          <b>আবেদনের অবস্থা:</b> ${safe(statusText)}
-        </div>
+        <div><b>আবেদনের অবস্থা:</b> ${safe(statusText)}</div>
       </div>
 
       <h4 style="font-size:14px;margin:12px 0 8px">সংশোধনের বিবরণ</h4>
@@ -2491,13 +2492,6 @@ window.syncTenantPortal=syncTenantPortal;
   showCorrectionTab("new");
   loadRequests();
 })();
-
-
-
-        
-
-    
-        
 
 /* ===== সুফিয়া কমপ্লেক্স: সম্পূর্ণ প্রত্যয়ন ব্যবস্থাপনা ===== */
 (function(){
