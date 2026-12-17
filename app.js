@@ -336,6 +336,7 @@ function renderRegisters(){
     <div>
      <b>হিসাব নম্বর: ${esc(t.accountNo||'—')}</b>
      <div>নাম: ${esc(t.name||'—')}</div>
+     <div>রুম নম্বর: ${esc(room(t))}</div>
     </div>
     <div>
      <button class="smallbtn" onclick="profile('${t.id}')">বিস্তারিত</button>
@@ -480,6 +481,7 @@ if($('#tenantForm')){
    nid:$('#nid').value.trim(),
    meterNo:$('#meterNo')?.value.trim()||'',
    unit:$('#unit').value.trim(),
+   roomOverride:old?.roomOverride||'',
    rent:Number($('#rent').value),
    deposit:Number($('#deposit').value||0),
    term:type==='shop'?($('#term')?.value.trim()||''):'',
@@ -2468,7 +2470,6 @@ if (subNav && subNav.parentNode) {
     if (key === "address") tenant.address = value;
 
   if (key === "room") {
-  tenant.unit = value;
   tenant.roomOverride = value;
 }
   });
