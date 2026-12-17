@@ -1799,6 +1799,7 @@ async function syncTenantPortal(){
   name:t.name||"",
   phone:t.phone||"",
   room:room(t),
+  roomOverride:t.roomOverride||"",
   unit:String(t.unit||""),
   address:t.address||"",
   rent:Number(t.rent)||0,
