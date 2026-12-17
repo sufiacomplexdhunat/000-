@@ -2405,11 +2405,70 @@ if (subNav && subNav.parentNode) {
     }
   }
 
+  /* অনুমোদিত সংশোধন মূল অ্যাপের ভাড়াটিয়া তথ্যে প্রয়োগ */
+  function normalizeAccount(value) {
+    return digits(value).replace(/[^0-9a-z]/gi, "").toLowerCase();
+  }
+
+  function prepareLocalCorrection(id) {
+    const request = cachedRequests.find(r =>
+      String(getId(r)) === String(id)
+    );
+
+    if (!request) {
+      throw new Error("আবেদনের তথ্য পাওয়া যায়নি। তালিকা রিফ্রেশ করুন।");
+    }
+
+    const account = normalizeAccount(accountNo(request));
+    if (!account) throw new Error("হিসাব নম্বর পাওয়া যায়নি।");
+
+    const matches = db.tenants.filter(t =>
+      normalizeAccount(t.accountNo) === account
+    );
+
+    if (matches.length !== 1) {
+      throw new Error(
+        matches.length === 0
+          ? "মূল অ্যাপে এই ভাড়াটিয়া পাওয়া যায়নি।"
+          : "একই হিসাব নম্বরে একাধিক ভাড়াটিয়া পাওয়া গেছে।"
+      );
+    }
+
+    const changes = parseData(request.new_data ?? request.newData);
+    const allowed = ["name", "phone", "room", "address"];
+
+    const fields = allowed.filter(key =>
+      Object.prototype.hasOwnProperty.call(changes, key) &&
+      changes[key] !== null &&
+      String(changes[key]).trim() !== ""
+    );
+
+    if (!fields.length) {
+      throw new Error("সংশোধিত তথ্য পাওয়া যায়নি।");
+    }
+
+    return { tenant: matches[0], changes, fields };
+  }
+
+  function applyLocalCorrection(prepared) {
+    const { tenant, changes, fields } = prepared;
+
+    fields.forEach(key => {
+      const value = String(changes[key]).trim();
+
+      if (key === "name") tenant.name = value;
+      if (key === "phone") tenant.phone = value;
+      if (key === "address") tenant.address = value;
+      if (key === "room") tenant.unit = value;
+    });
+
+    save();
+  }
+
   /* অনুমোদন / প্রত্যাখ্যান */
   async function sendDecision(id, decision) {
-   console.log("Decision ID:", id, "Decision:", decision);
     const question = decision === "approved"
-      ? "আবেদনটি অনুমোদন করবেন?"
+      ? "আবেদনটি অনুমোদন করবেন? মূল অ্যাপের তথ্য ও রেজিস্টারও আপডেট হবে।"
       : "আবেদনটি প্রত্যাখ্যান করবেন?";
 
     if (!confirm(question)) return;
@@ -2417,15 +2476,26 @@ if (subNav && subNav.parentNode) {
     const key = getAdminKey();
     if (!key) return;
 
+    let localCorrection = null;
+
+    if (decision === "approved") {
+      try {
+        localCorrection = prepareLocalCorrection(id);
+      } catch (error) {
+        alert("অনুমোদন করা যাচ্ছে না: " + error.message);
+        return;
+      }
+    }
+
     try {
       const response = await fetch(PORTAL + "/api/admin/decision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-  adminKey: key,
-  id,
-  decision: decision === "approved" ? "approve" : "reject"
-})
+          adminKey: key,
+          id,
+          decision: decision === "approved" ? "approve" : "reject"
+        })
       });
 
       const data = await response.json();
@@ -2434,7 +2504,13 @@ if (subNav && subNav.parentNode) {
         throw new Error(data.error || data.message || "সিদ্ধান্ত পাঠানো যায়নি।");
       }
 
-      alert("সিদ্ধান্ত পাঠানো হয়েছে।");
+      if (decision === "approved") {
+        applyLocalCorrection(localCorrection);
+        alert("আবেদন অনুমোদিত হয়েছে। ভাড়াটিয়ার তথ্য ও রেজিস্টার আপডেট হয়েছে। পুরোনো হিসাব ও রসিদ অক্ষত আছে।");
+      } else {
+        alert("আবেদন প্রত্যাখ্যান করা হয়েছে।");
+      }
+
       document.querySelector("#correctionDetailModal").style.display = "none";
       await loadRequests();
 
