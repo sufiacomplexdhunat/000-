@@ -65,15 +65,47 @@
   </div>
 </section>
 
+
 <section id="tenants" class="page" hidden>
   <h2>ভাড়াটিয়া তথ্য</h2>
-  <input id="tenantSearch"
-    placeholder="হিসাব নম্বর বা মোবাইল নম্বর দিয়ে খুঁজুন">
-  <button id="printTenantList" class="secondary">
-    ভাড়াটিয়া তালিকা প্রিন্ট
+
+  <div class="card">
+    <h3>ভাড়াটিয়া খুঁজুন</h3>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <button type="button" data-info-mode="account" class="active">
+        হিসাব নম্বর দিয়ে খুঁজুন
+      </button>
+      <button type="button" data-info-mode="phone" class="secondary">
+        মোবাইল নম্বর দিয়ে খুঁজুন
+      </button>
+    </div>
+
+    <input id="tenantInfoSearch"
+      type="search"
+      placeholder="হিসাব নম্বর লিখুন"
+      style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:10px">
+
+    <button type="button" id="tenantInfoSearchBtn">
+      খুঁজুন
+    </button>
+
+    <div id="tenantInfoResults" style="margin-top:12px"></div>
+  </div>
+
+  <div id="tenantInfoSheet" hidden></div>
+
+  <button type="button" id="tenantInfoPrintBtn" hidden
+    style="margin-top:12px">
+    তথ্যপত্র প্রিন্ট / PDF
   </button>
-  <div id="tenantList"></div>
+
+  <!-- পুরোনো renderTenants() ফাংশনের জন্য রাখা হয়েছে -->
+  <input id="tenantSearch" hidden>
+  <div id="tenantList" hidden></div>
+  <button id="printTenantList" hidden></button>
 </section>
+
 
 <section id="tenantRegisters" class="page" hidden>
   <h2>ভাড়াটিয়া রেজিস্টার</h2>
@@ -483,6 +515,6 @@
   ভাড়াটিয়া পোর্টালে তথ্য পাঠান
 </button>
 
-<script src="./app.js?v=37"></script>
+<script src="./app.js?v=38"></script>
 </body>
 </html>
