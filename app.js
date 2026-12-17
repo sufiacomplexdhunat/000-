@@ -3197,3 +3197,354 @@ showCorrectionTab("new");
   renderIssued();
 
 })();
+
+/* ===== আলাদা ভাড়াটিয়া তথ্য ও A4 তথ্যপত্র ===== */
+(function () {
+  const section = document.getElementById("tenants");
+  if (!section) return;
+
+  const searchInput = document.getElementById("tenantInfoSearch");
+  const searchButton = document.getElementById("tenantInfoSearchBtn");
+  const results = document.getElementById("tenantInfoResults");
+  const sheet = document.getElementById("tenantInfoSheet");
+  const printButton = document.getElementById("tenantInfoPrintBtn");
+
+  if (!searchInput || !searchButton || !results || !sheet || !printButton) {
+    return;
+  }
+
+  let searchMode = "account";
+  let selectedTenant = null;
+
+  const infoDigits = "০১২৩৪৫৬৭৮৯";
+
+  function infoBn(value) {
+    return String(value ?? "").replace(/[0-9]/g, d =>
+      infoDigits[Number(d)]
+    );
+  }
+
+  function infoEn(value) {
+    return String(value ?? "").replace(/[০-৯]/g, d =>
+      String(infoDigits.indexOf(d))
+    );
+  }
+
+  function infoSafe(value) {
+    return String(value ?? "").replace(/[&<>"']/g, ch => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[ch]);
+  }
+
+  function infoDate(value) {
+    if (!value) return "—";
+
+    const text = String(value);
+    const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+
+    if (match) {
+      return infoBn(match[3] + "/" + match[2] + "/" + match[1]);
+    }
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return infoSafe(value);
+
+    return infoBn(date.toLocaleDateString("en-GB"));
+  }
+
+  function tenantAccount(t) {
+    return t.accountNo ?? t.account_no ?? "";
+  }
+
+  function tenantPhone(t) {
+    return t.phone ?? t.mobile ?? "";
+  }
+
+  function tenantRoom(t) {
+    if (typeof room === "function") return room(t) || "—";
+    return t.roomOverride || t.unit || "—";
+  }
+
+  function tenantEntryDate(t) {
+    return t.entryDate || t.createdAt || t.openingDate || "";
+  }
+
+  /* অনুসন্ধানের ধরন পরিবর্তন */
+  section.querySelectorAll("[data-info-mode]").forEach(button => {
+    button.addEventListener("click", () => {
+      searchMode = button.dataset.infoMode;
+
+      section.querySelectorAll("[data-info-mode]").forEach(item => {
+        const active = item === button;
+        item.classList.toggle("active", active);
+        item.classList.toggle("secondary", !active);
+      });
+
+      searchInput.value = "";
+      searchInput.placeholder = searchMode === "account"
+        ? "হিসাব নম্বর লিখুন"
+        : "মোবাইল নম্বর লিখুন";
+
+      results.innerHTML = "";
+      sheet.hidden = true;
+      printButton.hidden = true;
+      selectedTenant = null;
+    });
+  });
+
+  /* ভাড়াটিয়া অনুসন্ধান */
+  function searchTenantInfo() {
+    const query = infoEn(searchInput.value).replace(/\s/g, "").trim();
+
+    results.innerHTML = "";
+    sheet.hidden = true;
+    printButton.hidden = true;
+    selectedTenant = null;
+
+    if (!query) {
+      results.innerHTML =
+        '<p class="muted">অনুসন্ধানের তথ্য লিখুন।</p>';
+      return;
+    }
+
+    const matches = db.tenants.filter(t => {
+      const value = searchMode === "account"
+        ? tenantAccount(t)
+        : tenantPhone(t);
+
+      return infoEn(value).replace(/\s/g, "").includes(query);
+    });
+
+    if (!matches.length) {
+      results.innerHTML =
+        '<p class="muted">কোনো ভাড়াটিয়া পাওয়া যায়নি।</p>';
+      return;
+    }
+
+    results.innerHTML = matches.map(t => `
+      <button type="button"
+        data-tenant-info-id="${infoSafe(t.id)}"
+        class="secondary"
+        style="display:block;width:100%;text-align:left;margin:6px 0;padding:11px">
+        হিসাব নম্বর: ${infoSafe(infoBn(tenantAccount(t) || "—"))}
+        — ${infoSafe(t.name || "নাম নেই")}
+        <br>
+        মোবাইল: ${infoSafe(infoBn(tenantPhone(t) || "—"))}
+      </button>
+    `).join("");
+  }
+
+  searchButton.addEventListener("click", searchTenantInfo);
+
+  searchInput.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      searchTenantInfo();
+    }
+  });
+
+  /* A4 তথ্যপত্র তৈরি */
+  function showTenantInfo(t) {
+    selectedTenant = t;
+
+    const account = tenantAccount(t) || "—";
+    const father = t.fatherName || t.father || t.fathersName || "—";
+    const phone = tenantPhone(t) || "—";
+    const address = t.address || "—";
+    const meter = t.meterNo || t.meter || "—";
+    const openingDate = tenantEntryDate(t);
+
+    sheet.innerHTML = `
+      <div id="tenantInfoPrintable" style="
+        background:#fff;
+        border:1px solid #d7e5dc;
+        border-radius:10px;
+        padding:22px;
+        margin-top:16px;
+        color:#173b2b;
+        box-sizing:border-box;
+      ">
+        <div style="
+          text-align:center;
+          padding:12px 5px 16px;
+          border-bottom:2px solid #b8d8c4;
+        ">
+          <div style="font-size:27px;font-weight:800;color:#14532d">
+            সুফিয়া কমপ্লেক্স
+          </div>
+          <div style="font-size:14px;margin-top:4px">
+            ধুনট, বগুড়া।
+          </div>
+          <div style="
+            display:inline-block;
+            margin-top:14px;
+            padding:7px 25px;
+            border-radius:20px;
+            background:#eaf5ee;
+            color:#14532d;
+            font-size:19px;
+            font-weight:bold;
+          ">
+            ভাড়াটিয়া তথ্য
+          </div>
+        </div>
+
+        <div style="margin-top:20px">
+          <div style="
+            background:#eaf5ee;
+            padding:9px 12px;
+            border-left:4px solid #278451;
+            font-weight:bold;
+            margin-bottom:10px;
+          ">পরিচিতি</div>
+
+          <table style="
+            width:100%;
+            border-collapse:collapse;
+            font-size:14px;
+          ">
+            <tr>
+              <td style="padding:10px;border:1px solid #dce8df;width:38%">হিসাব নম্বর</td>
+              <td style="padding:10px;border:1px solid #dce8df;font-weight:bold">${infoSafe(infoBn(account))}</td>
+            </tr>
+            <tr>
+              <td style="padding:10px;border:1px solid #dce8df">ভাড়াটিয়ার নাম</td>
+              <td style="padding:10px;border:1px solid #dce8df;font-weight:bold">${infoSafe(t.name || "—")}</td>
+            </tr>
+            <tr>
+              <td style="padding:10px;border:1px solid #dce8df">পিতার নাম</td>
+              <td style="padding:10px;border:1px solid #dce8df">${infoSafe(father)}</td>
+            </tr>
+            <tr>
+              <td style="padding:10px;border:1px solid #dce8df">মোবাইল নম্বর</td>
+              <td style="padding:10px;border:1px solid #dce8df">${infoSafe(infoBn(phone))}</td>
+            </tr>
+          </table>
+        </div>
+
+        <div style="margin-top:22px">
+          <div style="
+            background:#edf4fa;
+            padding:9px 12px;
+            border-left:4px solid #5b91bd;
+            font-weight:bold;
+            margin-bottom:10px;
+            color:#214967;
+          ">ঠিকানা ও অন্যান্য তথ্য</div>
+
+          <table style="
+            width:100%;
+            border-collapse:collapse;
+            font-size:14px;
+          ">
+            <tr>
+              <td style="padding:10px;border:1px solid #dce8df;width:38%">বাসা/রুম নম্বর</td>
+              <td style="padding:10px;border:1px solid #dce8df">${infoSafe(infoBn(tenantRoom(t)))}</td>
+            </tr>
+            <tr>
+              <td style="padding:10px;border:1px solid #dce8df">ঠিকানা</td>
+              <td style="padding:10px;border:1px solid #dce8df">${infoSafe(address)}</td>
+            </tr>
+            <tr>
+              <td style="padding:10px;border:1px solid #dce8df">মিটার নম্বর</td>
+              <td style="padding:10px;border:1px solid #dce8df">${infoSafe(infoBn(meter))}</td>
+            </tr>
+            <tr>
+              <td style="padding:10px;border:1px solid #dce8df">হিসাব খোলার তারিখ</td>
+              <td style="padding:10px;border:1px solid #dce8df">${infoSafe(infoDate(openingDate))}</td>
+            </tr>
+          </table>
+        </div>
+
+        <div style="
+          margin-top:35px;
+          padding:12px 8px;
+          text-align:center;
+          border-top:1px solid #dce8df;
+          color:#557565;
+          font-size:12px;
+          line-height:1.7;
+        ">
+          উপরে প্রদর্শিত তথ্যসমূহ সুফিয়া কমপ্লেক্সের অভ্যন্তরীণ রেকর্ড হতে তৈরি।
+        </div>
+      </div>
+    `;
+
+    sheet.hidden = false;
+    printButton.hidden = false;
+    sheet.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /* অনুসন্ধানের ফলাফল থেকে ভাড়াটিয়া নির্বাচন */
+  results.addEventListener("click", event => {
+    const button = event.target.closest("[data-tenant-info-id]");
+    if (!button) return;
+
+    const tenant = db.tenants.find(t =>
+      String(t.id) === String(button.dataset.tenantInfoId)
+    );
+
+    if (!tenant) {
+      alert("ভাড়াটিয়ার তথ্য পাওয়া যায়নি।");
+      return;
+    }
+
+    showTenantInfo(tenant);
+  });
+
+  /* A4 প্রিন্ট / PDF */
+  printButton.addEventListener("click", () => {
+    if (!selectedTenant) {
+      alert("আগে একজন ভাড়াটিয়া নির্বাচন করুন।");
+      return;
+    }
+
+    const printable = document.getElementById("tenantInfoPrintable");
+    if (!printable) return;
+
+    const printStyles = `
+      <style>
+        @page {
+          size: A4;
+          margin: 15mm;
+        }
+
+        html, body {
+          margin: 0;
+          padding: 0;
+          font-family: Arial, "Noto Sans Bengali", sans-serif;
+          color: #173b2b;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+
+        #tenantInfoPrintable {
+          border: 1px solid #d7e5dc !important;
+          border-radius: 0 !important;
+          padding: 12mm !important;
+          margin: 0 !important;
+          min-height: 245mm;
+          box-sizing: border-box;
+        }
+
+        table {
+          page-break-inside: avoid;
+        }
+      </style>
+    `;
+
+    if (typeof printHTML === "function") {
+      printHTML(printStyles + printable.outerHTML);
+    } else {
+      alert("প্রিন্ট ব্যবস্থা পাওয়া যায়নি।");
+    }
+  });
+
+})();
+
+
+
