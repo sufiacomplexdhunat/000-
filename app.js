@@ -42,8 +42,14 @@ function bnToEn(s){
 }
 
 function room(t){
+ if(!t)return '—';
+
+ // সংশোধিত রুম নম্বর সরাসরি থাকলে সেটিই দেখাবে
+ if(t.roomOverride) return t.roomOverride;
+
  let old=db.units.find(u=>u.id===t.unit);
- return old?old.unit:(t.unit||'—');
+
+ return old ? old.unit : (t.unit || '—');
 }
 
 function tname(id){
@@ -2451,19 +2457,23 @@ if (subNav && subNav.parentNode) {
   }
 
   function applyLocalCorrection(prepared) {
-    const { tenant, changes, fields } = prepared;
+  const { tenant, changes, fields } = prepared;
 
-    fields.forEach(key => {
-      const value = String(changes[key]).trim();
+  fields.forEach(key => {
+    const value = String(changes[key]).trim();
 
-      if (key === "name") tenant.name = value;
-      if (key === "phone") tenant.phone = value;
-      if (key === "address") tenant.address = value;
-      if (key === "room") tenant.unit = value;
-    });
+    if (key === "name") tenant.name = value;
+    if (key === "phone") tenant.phone = value;
+    if (key === "address") tenant.address = value;
 
-    save();
-  }
+  if (key === "room") {
+  tenant.unit = value;
+  tenant.roomOverride = value;
+}
+  });
+
+  save();
+}
 
   /* অনুমোদন / প্রত্যাখ্যান */
   async function sendDecision(id, decision) {
