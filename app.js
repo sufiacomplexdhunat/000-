@@ -2459,109 +2459,173 @@ if (subNav && subNav.parentNode) {
     return { tenant: matches[0], changes, fields };
   }
 
-  function applyLocalCorrection(prepared) {
+function applyLocalCorrection(prepared) {
   const { tenant, changes, fields } = prepared;
 
   fields.forEach(key => {
     const value = String(changes[key]).trim();
 
-    if (key === "name") tenant.name = value;
-    if (key === "phone") tenant.phone = value;
-    if (key === "address") tenant.address = value;
+    if (key === "name") {
+      tenant.name = value;
+    }
 
-  if (key === "room") {
-  tenant.roomOverride = value;
-}
+    if (key === "phone") {
+      tenant.phone = value;
+    }
+
+    if (key === "address") {
+      tenant.address = value;
+    }
+
+    if (key === "room") {
+      tenant.roomOverride = value;
+    }
   });
 
   save();
 }
 
-  /* অনুমোদন / প্রত্যাখ্যান */
-  async function sendDecision(id, decision) {
-    const question = decision === "approved"
-      ? "আবেদনটি অনুমোদন করবেন? মূল অ্যাপের তথ্য ও রেজিস্টারও আপডেট হবে।"
-      : "আবেদনটি প্রত্যাখ্যান করবেন?";
+/* অনুমোদন / প্রত্যাখ্যান */
+async function sendDecision(id, decision) {
+  const isApprove =
+    decision === "approve" || decision === "approved";
 
-    if (!confirm(question)) return;
+  const question = isApprove
+    ? "আবেদনটি অনুমোদন করবেন? মূল অ্যাপের তথ্য ও রেজিস্টারও আপডেট হবে।"
+    : "আবেদনটি প্রত্যাখ্যান করবেন?";
 
-    const key = getAdminKey();
-    if (!key) return;
+  if (!confirm(question)) return;
 
-    let localCorrection = null;
+  const key = getAdminKey();
+  if (!key) return;
 
-    if (decision === "approved") {
-      try {
-        localCorrection = prepareLocalCorrection(id);
-      } catch (error) {
-        alert("অনুমোদন করা যাচ্ছে না: " + error.message);
-        return;
-      }
-    }
+  let localCorrection = null;
 
+  if (isApprove) {
     try {
-      const response = await fetch(PORTAL + "/api/admin/decision", {
+      localCorrection = prepareLocalCorrection(id);
+    } catch (error) {
+      alert("অনুমোদন করা যাচ্ছে না: " + error.message);
+      return;
+    }
+  }
+
+  try {
+    const response = await fetch(
+      PORTAL + "/api/admin/decision",
+      {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json"
+        },
         body: JSON.stringify({
           adminKey: key,
           id,
-          decision: decision === "approved" ? "approve" : "reject"
+          decision: isApprove ? "approve" : "reject"
         })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || data.error || data.success === false) {
-        throw new Error(data.error || data.message || "সিদ্ধান্ত পাঠানো যায়নি।");
       }
+    );
 
-      if (decision === "approved") {
-        applyLocalCorrection(localCorrection);
-        alert("আবেদন অনুমোদিত হয়েছে। ভাড়াটিয়ার তথ্য ও রেজিস্টার আপডেট হয়েছে। পুরোনো হিসাব ও রসিদ অক্ষত আছে।");
-      } else {
-        alert("আবেদন প্রত্যাখ্যান করা হয়েছে।");
-      }
+    const data = await response.json();
 
-      document.querySelector("#correctionDetailModal").style.display = "none";
-      await loadRequests();
-
-    } catch (error) {
-      alert("সমস্যা হয়েছে: " + error.message);
+    if (
+      !response.ok ||
+      data.error ||
+      data.success === false
+    ) {
+      throw new Error(
+        data.error ||
+        data.message ||
+        "সিদ্ধান্ত পাঠানো যায়নি।"
+      );
     }
+
+    if (isApprove) {
+      applyLocalCorrection(localCorrection);
+
+      alert(
+        "আবেদন অনুমোদিত হয়েছে। ভাড়াটিয়ার তথ্য ও রেজিস্টার আপডেট হয়েছে।"
+      );
+    } else {
+      alert("আবেদন প্রত্যাখ্যান করা হয়েছে।");
+    }
+
+    const modal = document.querySelector(
+      "#correctionDetailModal"
+    );
+
+    if (modal) {
+      modal.style.display = "none";
+    }
+
+    await loadRequests();
+
+  } catch (error) {
+    alert("সমস্যা হয়েছে: " + error.message);
   }
+}
 
-  /* মন্তব্য পাঠানো */
-  async function sendReply(id, reply) {
-    const key = getAdminKey();
-    if (!key) return;
+/* মন্তব্য পাঠানো */
+async function sendReply(id, reply) {
+  const key = getAdminKey();
+  if (!key) return;
 
-    try {
-      const response = await fetch(PORTAL + "/api/admin/reply", {
+  try {
+    const response = await fetch(
+      PORTAL + "/api/admin/reply",
+      {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ adminKey: key, id, reply })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || data.error || data.success === false) {
-        throw new Error(data.error || data.message || "মন্তব্য পাঠানো যায়নি।");
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          adminKey: key,
+          id,
+          reply
+        })
       }
+    );
 
-      alert("মন্তব্য পাঠানো হয়েছে।");
-      document.querySelector("#correctionDetailModal").style.display = "none";
-      await loadRequests();
+    const data = await response.json();
 
-    } catch (error) {
-      alert("সমস্যা হয়েছে: " + error.message);
+    if (
+      !response.ok ||
+      data.error ||
+      data.success === false
+    ) {
+      throw new Error(
+        data.error ||
+        data.message ||
+        "মন্তব্য পাঠানো যায়নি।"
+      );
     }
-  }
 
-  /* ট্যাব পরিবর্তন */
-  function showCorrectionTab(tab, shouldScroll = false) {
-  const newPanel = page.querySelector("#newCorrectionRequests");
-  const resolvedPanel = page.querySelector("#resolvedCorrectionRequests");
+    alert("মন্তব্য পাঠানো হয়েছে।");
+
+    const modal = document.querySelector(
+      "#correctionDetailModal"
+    );
+
+    if (modal) {
+      modal.style.display = "none";
+    }
+
+    await loadRequests();
+
+  } catch (error) {
+    alert("সমস্যা হয়েছে: " + error.message);
+  }
+}
+
+/* ট্যাব পরিবর্তন */
+function showCorrectionTab(tab, shouldScroll = false) {
+  const newPanel = page.querySelector(
+    "#newCorrectionRequests"
+  );
+
+  const resolvedPanel = page.querySelector(
+    "#resolvedCorrectionRequests"
+  );
 
   if (newPanel) {
     const showNew = tab === "new";
@@ -2576,39 +2640,57 @@ if (subNav && subNav.parentNode) {
   }
 
   tabButtons.forEach(button => {
-    const active = button.dataset.correctionTab === tab;
+    const active =
+      button.dataset.correctionTab === tab;
+
     button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", active ? "true" : "false");
+
+    button.setAttribute(
+      "aria-pressed",
+      active ? "true" : "false"
+    );
   });
 
   if (shouldScroll) {
-    page.scrollIntoView({ behavior: "smooth", block: "start" });
+    page.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
   }
 }
 
-  page.addEventListener("click", event => {
-    const detailButton = event.target.closest("[data-correction-detail]");
+page.addEventListener("click", event => {
+  const detailButton = event.target.closest(
+    "[data-correction-detail]"
+  );
 
-    if (detailButton) {
-      showDetail(detailButton.dataset.correctionDetail);
-      return;
-    }
-
-    const tabButton = event.target.closest("[data-correction-tab]");
-
-    if (tabButton) {
-      showCorrectionTab(tabButton.dataset.correctionTab, true);
-    }
-  });
-
-  if (refreshButton) {
-    refreshButton.addEventListener("click", loadRequests);
+  if (detailButton) {
+    showDetail(detailButton.dataset.correctionDetail);
+    return;
   }
 
-  showCorrectionTab("new");
- 
-})();
+  const tabButton = event.target.closest(
+    "[data-correction-tab]"
+  );
 
+  if (tabButton) {
+    showCorrectionTab(
+      tabButton.dataset.correctionTab,
+      true
+    );
+  }
+});
+
+if (refreshButton) {
+  refreshButton.addEventListener(
+    "click",
+    loadRequests
+  );
+}
+
+showCorrectionTab("new");
+
+})();
 /* ===== সুফিয়া কমপ্লেক্স: সম্পূর্ণ প্রত্যয়ন ব্যবস্থাপনা ===== */
 (function(){
   const $c = id => document.getElementById(id);
