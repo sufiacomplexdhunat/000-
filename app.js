@@ -1966,9 +1966,10 @@ async function syncTenantPortal() {
         date: String(r.date || ''),
         amount: Number(r.amount || 0),
         receiptNo: String(r.receipt_no || ''),
-        month: String(r.month || ''),
-        paidAt: String(r.paid_at || ''),
-        qrToken: String(r.qr_token || '')
+       month: String(r.month || ''),
+type: 'ভাড়া',
+paidAt: String(r.paid_at || ''),
+qrToken: String(r.qr_token || '')
       };
 
       const added = portalSyncAddUnique(
