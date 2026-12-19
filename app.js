@@ -3107,6 +3107,7 @@ showCorrectionTab("new");
 })();
 
 /* ===== আলাদা ভাড়াটিয়া তথ্য ও A4 তথ্যপত্র ===== */
+console.log("TENANT INFO SCRIPT STARTED");
 (function () {
   const section = document.getElementById("tenants");
   if (!section) return;
