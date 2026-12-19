@@ -1751,8 +1751,12 @@ if($('#logoutBtn')){
 }
 
 /* ভাড়াটিয়া পোর্টালে তথ্য পাঠানোর বাটন */
-if($('#tenantPortalSyncBtn')){
- $('#tenantPortalSyncBtn').onclick=syncTenantPortal;
+const tenantPortalSyncBtn = $('#tenantPortalSyncBtn');
+
+if (tenantPortalSyncBtn) {
+  tenantPortalSyncBtn.onclick = () => {
+    alert('পোর্টালে তথ্য পাঠানোর ব্যবস্থা এখনো প্রস্তুত নয়।');
+  };
 }
 
 function start(){
