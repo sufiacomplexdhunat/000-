@@ -480,11 +480,8 @@ if($('#tenantForm')){
    address:$('#address').value.trim(),
    nid:$('#nid').value.trim(),
    meterNo:$('#meterNo')?.value.trim()||'',
-  unit:$('#unit').value.trim(),
-roomOverride: old?.roomOverride &&
-  String(old.roomOverride).trim() === String($('#unit').value).trim()
-    ? old.roomOverride
-    : '',
+ unit:$('#unit').value.trim(),
+roomOverride:$('#unit').value.trim(),
    rent:Number($('#rent').value),
    deposit:Number($('#deposit').value||0),
    term:type==='shop'?($('#term')?.value.trim()||''):'',
