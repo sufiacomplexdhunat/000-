@@ -1786,11 +1786,6 @@ if('serviceWorker'in navigator){
  });
 }
 
-Tenant Portal 
-
-
-
-
 
 /* ===== সংশোধনের আবেদন ব্যবস্থাপনা ===== */
 (function () {
