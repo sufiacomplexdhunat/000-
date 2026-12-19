@@ -1750,13 +1750,291 @@ if($('#logoutBtn')){
  };
 }
 
-/* ভাড়াটিয়া পোর্টালে তথ্য পাঠানোর বাটন */
+/* =========================================
+   SUFIA COMPLEX - SAFE TWO WAY SYNC
+========================================= */
+
 const tenantPortalSyncBtn = $('#tenantPortalSyncBtn');
 
+let portalSyncAdminKey = '';
+
+function portalSyncDigits(value) {
+  const bn = '০১২৩৪৫৬৭৮৯';
+  return String(value ?? '').replace(/[০-৯]/g, d => bn.indexOf(d));
+}
+
+function portalSyncAccount(value) {
+  return portalSyncDigits(value).trim();
+}
+
+function portalSyncFindTenant(accountNo) {
+  const key = portalSyncAccount(accountNo);
+  return db.tenants.find(t =>
+    portalSyncAccount(t.accountNo) === key
+  );
+}
+
+function portalSyncAddUnique(list, item, isDuplicate) {
+  if (!list.some(old => isDuplicate(old, item))) {
+    list.push(item);
+    return true;
+  }
+  return false;
+}
+
+async function syncTenantPortal() {
+  if (!portalSyncAdminKey) {
+    const key = prompt('ADMIN_KEY লিখুন:');
+    if (!key || !key.trim()) return;
+    portalSyncAdminKey = key.trim();
+  }
+
+  tenantPortalSyncBtn.disabled = true;
+  const oldText = tenantPortalSyncBtn.textContent;
+  tenantPortalSyncBtn.textContent = 'সিঙ্ক হচ্ছে...';
+
+  try {
+    db.tenants ||= [];
+    db.charges ||= [];
+    db.payments ||= [];
+    db.waivers ||= [];
+
+    const tenants = db.tenants.map(t => ({
+      id: String(t.id || ''),
+      accountNo: String(t.accountNo || ''),
+      name: String(t.name || ''),
+      phone: String(t.phone || ''),
+      address: String(t.address || ''),
+      room: String(
+        typeof room === 'function'
+          ? room(t)
+          : (t.roomOverride || t.unit || '')
+      ),
+      rent: Number(t.rent || 0),
+      active: t.active !== false && !t.archived
+    }));
+
+    const charges = db.charges.map(c => {
+      const t = db.tenants.find(x => x.id === c.tenant);
+      if (!t) return null;
+
+      return {
+        id: String(c.id || ''),
+        accountNo: String(t.accountNo || ''),
+        month: String(c.month || ''),
+        amount: Number(c.amount || 0),
+        title: String(c.type || 'ভাড়া')
+      };
+    }).filter(x => x && x.id && x.accountNo);
+
+    const payments = db.payments.map(p => {
+      const t = db.tenants.find(x => x.id === p.tenant);
+      if (!t) return null;
+
+      return {
+        id: String(p.id || ''),
+        accountNo: String(t.accountNo || ''),
+        date: String(p.date || ''),
+        amount: Number(p.amount || 0),
+        receiptNo: String(p.receiptNo || ''),
+        month: String(p.month || ''),
+        paidAt: String(p.paidAt || ''),
+        qrToken: String(p.qrToken || '')
+      };
+    }).filter(x => x && x.id && x.accountNo);
+
+    const waivers = db.waivers.map(w => {
+      const t = db.tenants.find(x => x.id === w.tenant);
+      if (!t) return null;
+
+      return {
+        id: String(w.id || ''),
+        accountNo: String(t.accountNo || ''),
+        month: String(w.month || ''),
+        amount: Number(w.amount || 0),
+        reason: String(w.reason || ''),
+        type: String(w.type || '')
+      };
+    }).filter(x => x && x.id && x.accountNo);
+
+    const base = 'https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev';
+
+    // প্রথমে স্থানীয় তথ্য Worker-এ পাঠানো
+    const pushResponse = await fetch(base + '/api/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        adminKey: portalSyncAdminKey,
+        tenants,
+        charges,
+        payments,
+        waivers
+      })
+    });
+
+    const pushData = await pushResponse.json();
+
+    if (!pushResponse.ok || pushData.success !== true) {
+      throw new Error(pushData.error || 'তথ্য পাঠানো যায়নি।');
+    }
+
+    // এরপর Worker থেকে সর্বশেষ তথ্য আনা
+    const pullResponse = await fetch(base + '/api/admin/data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        adminKey: portalSyncAdminKey
+      })
+    });
+
+    const pullData = await pullResponse.json();
+
+    if (!pullResponse.ok || pullData.success !== true) {
+      throw new Error(pullData.error || 'সার্ভার থেকে তথ্য আনা যায়নি।');
+    }
+
+    let changed = false;
+
+    // অনুমোদিত সংশোধন অনুযায়ী ভাড়াটিয়ার তথ্য আপডেট
+    for (const remote of (pullData.tenants || [])) {
+      const local = portalSyncFindTenant(remote.account_no);
+      if (!local) continue;
+
+      if (remote.name != null && local.name !== remote.name) {
+        local.name = remote.name;
+        changed = true;
+      }
+
+      if (remote.phone != null && local.phone !== remote.phone) {
+        local.phone = remote.phone;
+        changed = true;
+      }
+
+      if (remote.address != null && local.address !== remote.address) {
+        local.address = remote.address;
+        changed = true;
+      }
+
+      const remoteRoom = String(remote.room || remote.unit || '').trim();
+
+      if (remoteRoom && String(
+        typeof room === 'function'
+          ? room(local)
+          : (local.roomOverride || local.unit || '')
+      ).trim() !== remoteRoom) {
+        local.roomOverride = remoteRoom;
+        changed = true;
+      }
+    }
+
+    // সার্ভারের নতুন ভাড়ার চার্জ যুক্ত
+    for (const r of (pullData.charges || [])) {
+      const local = portalSyncFindTenant(r.account_no);
+      if (!local) continue;
+
+      const item = {
+        id: String(r.id || uid()),
+        tenant: local.id,
+        month: String(r.month || ''),
+        amount: Number(r.amount || 0),
+        type: String(r.title || 'ভাড়া')
+      };
+
+      const added = portalSyncAddUnique(
+        db.charges,
+        item,
+        (a, b) =>
+          a.id === b.id ||
+          (
+            a.tenant === b.tenant &&
+            a.month === b.month &&
+            a.type === b.type
+          )
+      );
+
+      if (added) changed = true;
+    }
+
+    // সার্ভারের নতুন পেমেন্ট যুক্ত
+    for (const r of (pullData.payments || [])) {
+      const local = portalSyncFindTenant(r.account_no);
+      if (!local) continue;
+
+      const item = {
+        id: String(r.id || uid()),
+        tenant: local.id,
+        date: String(r.date || ''),
+        amount: Number(r.amount || 0),
+        receiptNo: String(r.receipt_no || ''),
+        month: String(r.month || ''),
+        paidAt: String(r.paid_at || ''),
+        qrToken: String(r.qr_token || '')
+      };
+
+      const added = portalSyncAddUnique(
+        db.payments,
+        item,
+        (a, b) =>
+          a.id === b.id ||
+          (
+            a.tenant === b.tenant &&
+            a.receiptNo &&
+            a.receiptNo === b.receiptNo
+          )
+      );
+
+      if (added) changed = true;
+    }
+
+    // সার্ভারের নতুন মওকুফ যুক্ত
+    for (const r of (pullData.waivers || [])) {
+      const local = portalSyncFindTenant(r.account_no);
+      if (!local) continue;
+
+      const item = {
+        id: String(r.id || uid()),
+        tenant: local.id,
+        month: String(r.month || ''),
+        amount: Number(r.amount || 0),
+        reason: String(r.reason || ''),
+        type: String(r.type || '')
+      };
+
+      const added = portalSyncAddUnique(
+        db.waivers,
+        item,
+        (a, b) =>
+          a.id === b.id ||
+          (
+            a.tenant === b.tenant &&
+            a.month === b.month &&
+            a.amount === b.amount &&
+            a.reason === b.reason &&
+            a.type === b.type
+          )
+      );
+
+      if (added) changed = true;
+    }
+
+    if (changed) {
+      save();
+    }
+
+    alert('সিঙ্ক সফল হয়েছে।\nকম্পিউটার ও পোর্টালের তথ্য হালনাগাদ হয়েছে।');
+
+  } catch (error) {
+    console.error('Portal Sync Error:', error);
+    alert('সিঙ্ক সম্পন্ন হয়নি:\n' + (error.message || 'সার্ভারে সমস্যা হয়েছে।'));
+
+  } finally {
+    tenantPortalSyncBtn.disabled = false;
+    tenantPortalSyncBtn.textContent = oldText;
+  }
+}
+
 if (tenantPortalSyncBtn) {
-  tenantPortalSyncBtn.onclick = () => {
-    alert('পোর্টালে তথ্য পাঠানোর ব্যবস্থা এখনো প্রস্তুত নয়।');
-  };
+  tenantPortalSyncBtn.onclick = syncTenantPortal;
 }
 
 function start(){
