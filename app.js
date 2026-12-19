@@ -1745,6 +1745,18 @@ if($('#loginBtn')){
 
 if($('#logoutBtn')){
  $('#logoutBtn').onclick=()=>{
+  if (portalSyncTimer) {
+  clearInterval(portalSyncTimer);
+  portalSyncTimer = null;
+}
+  if (portalSyncTimer) {
+  clearInterval(portalSyncTimer);
+  portalSyncTimer = null;
+}
+if (portalSyncTimer) {
+  clearInterval(portalSyncTimer);
+  portalSyncTimer = null;
+}
   sessionStorage.removeItem('rentLogged');
   location.reload();
  };
@@ -1756,8 +1768,10 @@ if($('#logoutBtn')){
 
 const tenantPortalSyncBtn = $('#tenantPortalSyncBtn');
 
-let portalSyncAdminKey = '';
-
+let portalSyncAdminKey = sessionStorage.getItem('portalSyncAdminKey') || '';
+let portalSyncTimer = null;
+let portalSyncBusy = false;
+let portalSyncLastCheck = '';
 function portalSyncDigits(value) {
   const bn = '০১২৩৪৫৬৭৮৯';
   return String(value ?? '').replace(/[০-৯]/g, d => bn.indexOf(d));
@@ -1782,13 +1796,18 @@ function portalSyncAddUnique(list, item, isDuplicate) {
   return false;
 }
 
-async function syncTenantPortal() {
+async function syncTenantPortal(options = {}) {
+  const automatic = options.automatic === true;
   if (!portalSyncAdminKey) {
-    const key = prompt('ADMIN_KEY লিখুন:');
-    if (!key || !key.trim()) return;
-    portalSyncAdminKey = key.trim();
-  }
+  if (automatic) return;
 
+  const key = prompt('ADMIN_KEY লিখুন:');
+  if (!key || !key.trim()) return;
+  portalSyncAdminKey = key.trim();
+   sessionStorage.setItem('portalSyncAdminKey', portalSyncAdminKey);
+}
+if (portalSyncBusy) return;
+portalSyncBusy = true;
   tenantPortalSyncBtn.disabled = true;
   const oldText = tenantPortalSyncBtn.textContent;
   tenantPortalSyncBtn.textContent = 'সিঙ্ক হচ্ছে...';
@@ -1859,24 +1878,26 @@ async function syncTenantPortal() {
 
     const base = 'https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev';
 
-    // প্রথমে স্থানীয় তথ্য Worker-এ পাঠানো
-    const pushResponse = await fetch(base + '/api/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        adminKey: portalSyncAdminKey,
-        tenants,
-        charges,
-        payments,
-        waivers
-      })
-    });
+    // শুধু ম্যানুয়াল সিঙ্কে স্থানীয় তথ্য Worker-এ পাঠানো
+if (!automatic) {
+  const pushResponse = await fetch(base + '/api/sync', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      adminKey: portalSyncAdminKey,
+      tenants,
+      charges,
+      payments,
+      waivers
+    })
+  });
 
-    const pushData = await pushResponse.json();
+  const pushData = await pushResponse.json();
 
-    if (!pushResponse.ok || pushData.success !== true) {
-      throw new Error(pushData.error || 'তথ্য পাঠানো যায়নি।');
-    }
+  if (!pushResponse.ok || pushData.success !== true) {
+    throw new Error(pushData.error || 'তথ্য পাঠানো যায়নি।');
+  }
+}
 
     // এরপর Worker থেকে সর্বশেষ তথ্য আনা
     const pullResponse = await fetch(base + '/api/admin/data', {
@@ -2035,22 +2056,41 @@ qrToken: String(r.qr_token || '')
       save();
     }
 
-    alert('সিঙ্ক সফল হয়েছে।\nকম্পিউটার ও পোর্টালের তথ্য হালনাগাদ হয়েছে।');
+    if (!automatic) {
+  alert('সিঙ্ক সফল হয়েছে।\nকম্পিউটার ও পোর্টালের তথ্য হালনাগাদ হয়েছে।');
+}
 
   } catch (error) {
     console.error('Portal Sync Error:', error);
-    alert('সিঙ্ক সম্পন্ন হয়নি:\n' + (error.message || 'সার্ভারে সমস্যা হয়েছে।'));
-
+if (!automatic) {
+  alert('সিঙ্ক সম্পন্ন হয়নি:\n' + (error.message || 'সার্ভারে সমস্যা হয়েছে।'));
+}
   } finally {
     tenantPortalSyncBtn.disabled = false;
     tenantPortalSyncBtn.textContent = oldText;
+   portalSyncBusy = false;
   }
 }
 
 if (tenantPortalSyncBtn) {
   tenantPortalSyncBtn.onclick = syncTenantPortal;
 }
+function startPortalAutoSync(){
+  if (portalSyncTimer) {
+    clearInterval(portalSyncTimer);
+  }
 
+  portalSyncTimer = setInterval(() => {
+    if (
+      sessionStorage.getItem('rentLogged') &&
+      !document.hidden &&
+      !portalSyncBusy &&
+      portalSyncAdminKey
+    ) {
+      syncTenantPortal({ automatic: true });
+    }
+  }, 30000);
+}
 function start(){
  $('#login').hidden=true;
  $('#app').hidden=false;
@@ -2062,6 +2102,7 @@ function start(){
  ensureBills();
  refreshMonths();
  render();
+ startPortalAutoSync();
 }
 
 function hideLoggedInButtons(){
