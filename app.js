@@ -1895,38 +1895,51 @@ async function syncTenantPortal() {
 
     let changed = false;
 
-    // অনুমোদিত সংশোধন অনুযায়ী ভাড়াটিয়ার তথ্য আপডেট
-    for (const remote of (pullData.tenants || [])) {
-      const local = portalSyncFindTenant(remote.account_no);
+   // শুধু অনুমোদিত সংশোধন স্থানীয় তথ্যে প্রয়োগ
+    for (const correction of (pullData.corrections || [])) {
+      const local = portalSyncFindTenant(correction.account_no);
       if (!local) continue;
 
-      if (remote.name != null && local.name !== remote.name) {
-        local.name = remote.name;
+      let newData;
+
+      try {
+        newData = typeof correction.new_data === 'string'
+          ? JSON.parse(correction.new_data)
+          : correction.new_data;
+      } catch (error) {
+        console.error('Correction data error:', error);
+        continue;
+      }
+
+      if (!newData || typeof newData !== 'object') continue;
+
+      if (newData.name != null &&
+          local.name !== String(newData.name)) {
+        local.name = String(newData.name);
         changed = true;
       }
 
-      if (remote.phone != null && local.phone !== remote.phone) {
-        local.phone = remote.phone;
+      if (newData.phone != null &&
+          local.phone !== String(newData.phone)) {
+        local.phone = String(newData.phone);
         changed = true;
       }
 
-      if (remote.address != null && local.address !== remote.address) {
-        local.address = remote.address;
+      if (newData.address != null &&
+          local.address !== String(newData.address)) {
+        local.address = String(newData.address);
         changed = true;
       }
 
-      const remoteRoom = String(remote.room || remote.unit || '').trim();
+      if (newData.room != null) {
+        const newRoom = String(newData.room).trim();
 
-      if (remoteRoom && String(
-        typeof room === 'function'
-          ? room(local)
-          : (local.roomOverride || local.unit || '')
-      ).trim() !== remoteRoom) {
-        local.roomOverride = remoteRoom;
-        changed = true;
+        if (newRoom && String(room(local)).trim() !== newRoom) {
+          local.roomOverride = newRoom;
+          changed = true;
+        }
       }
     }
-
     // সার্ভারের নতুন ভাড়ার চার্জ যুক্ত
     for (const r of (pullData.charges || [])) {
       const local = portalSyncFindTenant(r.account_no);
