@@ -1880,25 +1880,23 @@ portalSyncBusy = true;
 
     const base = 'https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev';
 
-    // শুধু ম্যানুয়াল সিঙ্কে স্থানীয় তথ্য Worker-এ পাঠানো
-if (!automatic) {
-  const pushResponse = await fetch(base + '/api/sync', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      adminKey: portalSyncAdminKey,
-      tenants,
-      charges,
-      payments,
-      waivers
-    })
-  });
+    // অটো ও ম্যানুয়াল—দুই ক্ষেত্রেই ভাড়াটিয়ার তথ্য Worker-এ পাঠানো
+const pushResponse = await fetch(base + '/api/sync', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    adminKey: portalSyncAdminKey,
+    tenants,
+    charges: automatic ? [] : charges,
+    payments: automatic ? [] : payments,
+    waivers: automatic ? [] : waivers
+  })
+});
 
-  const pushData = await pushResponse.json();
+const pushData = await pushResponse.json();
 
-  if (!pushResponse.ok || pushData.success !== true) {
-    throw new Error(pushData.error || 'তথ্য পাঠানো যায়নি।');
-  }
+if (!pushResponse.ok || pushData.success !== true) {
+  throw new Error(pushData.error || 'তথ্য পাঠানো যায়নি।');
 }
 
     // এরপর Worker থেকে সর্বশেষ তথ্য আনা
