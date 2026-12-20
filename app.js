@@ -473,7 +473,7 @@ if($('#tenantForm')){
   let t={
    ...(old||{}),
    id:id||uid(),
-   updatedAt: new Date().toISOString(),
+   updatedAt:new Date().toISOString(),
    accountNo,
    name:$('#name').value.trim(),
    fatherName:$('#fatherName')?.value.trim()||'',
@@ -481,8 +481,8 @@ if($('#tenantForm')){
    address:$('#address').value.trim(),
    nid:$('#nid').value.trim(),
    meterNo:$('#meterNo')?.value.trim()||'',
- unit:$('#unit').value.trim(),
-roomOverride:$('#unit').value.trim(),
+   unit:$('#unit').value.trim(),
+   roomOverride:$('#unit').value.trim(),
    rent:Number($('#rent').value),
    deposit:Number($('#deposit').value||0),
    term:type==='shop'?($('#term')?.value.trim()||''):'',
@@ -493,14 +493,11 @@ roomOverride:$('#unit').value.trim(),
   };
 
   if(id){
-   if(id){
    let i=db.tenants.findIndex(x=>x.id===id);
    if(i>=0){
-    t.updatedAt = new Date().toISOString();
     db.tenants[i]=t;
    }
   }else{
-    t.updatedAt = new Date().toISOString();
    db.tenants.push(t);
 
    if(t.rent&&t.active!==false){
