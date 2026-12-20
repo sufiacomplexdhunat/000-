@@ -493,9 +493,14 @@ roomOverride:$('#unit').value.trim(),
   };
 
   if(id){
+   if(id){
    let i=db.tenants.findIndex(x=>x.id===id);
-   if(i>=0)db.tenants[i]=t;
+   if(i>=0){
+    t.updatedAt = new Date().toISOString();
+    db.tenants[i]=t;
+   }
   }else{
+    t.updatedAt = new Date().toISOString();
    db.tenants.push(t);
 
    if(t.rent&&t.active!==false){
