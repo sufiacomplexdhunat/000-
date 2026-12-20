@@ -1799,6 +1799,19 @@ function portalSyncAddUnique(list, item, isDuplicate) {
 
 async function syncTenantPortal(options = {}) {
   const automatic = options.automatic === true;
+ 
+ // আগে ডিলিট করা ৬৯ নম্বর হিসাবের তথ্য সার্ভারে পাঠানো
+let deletedTenantAccounts = JSON.parse(
+  localStorage.getItem('deletedTenantAccounts') || '[]'
+);
+
+if (!deletedTenantAccounts.includes('69')) {
+  deletedTenantAccounts.push('69');
+  localStorage.setItem(
+    'deletedTenantAccounts',
+    JSON.stringify(deletedTenantAccounts)
+  );
+}
   if (!portalSyncAdminKey) {
   if (automatic) return;
 
@@ -1887,6 +1900,7 @@ const pushResponse = await fetch(base + '/api/sync', {
   body: JSON.stringify({
     adminKey: portalSyncAdminKey,
     tenants,
+   deletedTenants: JSON.parse(localStorage.getItem('deletedTenantAccounts') || '[]'),
     charges: automatic ? [] : charges,
     payments: automatic ? [] : payments,
     waivers: automatic ? [] : waivers
