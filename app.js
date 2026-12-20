@@ -473,6 +473,7 @@ if($('#tenantForm')){
   let t={
    ...(old||{}),
    id:id||uid(),
+   updatedAt: new Date().toISOString(),
    accountNo,
    name:$('#name').value.trim(),
    fatherName:$('#fatherName')?.value.trim()||'',
@@ -1820,6 +1821,7 @@ portalSyncBusy = true;
 
     const tenants = db.tenants.map(t => ({
       id: String(t.id || ''),
+     updatedAt: t.updatedAt || '',
       accountNo: String(t.accountNo || ''),
       name: String(t.name || ''),
       phone: String(t.phone || ''),
