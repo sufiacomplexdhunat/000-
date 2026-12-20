@@ -1915,9 +1915,12 @@ if (!automatic) {
     }
 
     let changed = false;
-
+const appliedCorrectionIds = new Set(
+  JSON.parse(localStorage.getItem('appliedCorrectionIds') || '[]')
+);
    // শুধু অনুমোদিত সংশোধন স্থানীয় তথ্যে প্রয়োগ
     for (const correction of (pullData.corrections || [])) {
+     if (appliedCorrectionIds.has(String(correction.id))) continue;
       const local = portalSyncFindTenant(correction.account_no);
       if (!local) continue;
 
@@ -1933,7 +1936,7 @@ if (!automatic) {
       }
 
       if (!newData || typeof newData !== 'object') continue;
-
+      appliedCorrectionIds.add(String(correction.id));
       if (newData.name != null &&
           local.name !== String(newData.name)) {
         local.name = String(newData.name);
@@ -1961,6 +1964,10 @@ if (!automatic) {
         }
       }
     }
+   localStorage.setItem(
+  'appliedCorrectionIds',
+  JSON.stringify([...appliedCorrectionIds])
+);
     // সার্ভারের নতুন ভাড়ার চার্জ যুক্ত
     for (const r of (pullData.charges || [])) {
       const local = portalSyncFindTenant(r.account_no);
