@@ -1916,60 +1916,33 @@ if (!automatic) {
       throw new Error(pullData.error || 'সার্ভার থেকে তথ্য আনা যায়নি।');
     }
 
-    let changed = false;
-const appliedCorrectionIds = new Set(
-  JSON.parse(localStorage.getItem('appliedCorrectionIds') || '[]')
-);
-   // শুধু অনুমোদিত সংশোধন স্থানীয় তথ্যে প্রয়োগ
-    for (const correction of (pullData.corrections || [])) {
-     if (appliedCorrectionIds.has(String(correction.id))) continue;
-      const local = portalSyncFindTenant(correction.account_no);
-      if (!local) continue;
+  let changed = false;
 
-      let newData;
+// সার্ভারের সর্বশেষ ভাড়াটিয়া তথ্য স্থানীয়ভাবে প্রয়োগ
+for (const remote of (pullData.tenants || [])) {
+  const local = portalSyncFindTenant(remote.account_no);
+  if (!local) continue;
 
-      try {
-        newData = typeof correction.new_data === 'string'
-          ? JSON.parse(correction.new_data)
-          : correction.new_data;
-      } catch (error) {
-        console.error('Correction data error:', error);
-        continue;
-      }
+  const serverTime = Date.parse(remote.updated_at || '');
+  const localTime = Date.parse(local.updatedAt || '');
 
-      if (!newData || typeof newData !== 'object') continue;
-      appliedCorrectionIds.add(String(correction.id));
-      if (newData.name != null &&
-          local.name !== String(newData.name)) {
-        local.name = String(newData.name);
-        changed = true;
-      }
+  // সার্ভারের তথ্য নতুন হলে তবেই স্থানীয় তথ্য আপডেট
+  if (
+    Number.isFinite(serverTime) &&
+    (!Number.isFinite(localTime) || serverTime > localTime)
+  ) {
+    local.name = String(remote.name || '');
+    local.phone = String(remote.phone || '');
+    local.address = String(remote.address || '');
+    local.roomOverride = String(remote.room || remote.unit || '');
+    local.unit = String(remote.unit || remote.room || '');
+    local.rent = Number(remote.rent || 0);
+    local.active = remote.active !== false && remote.active !== 0;
+    local.updatedAt = remote.updated_at;
 
-      if (newData.phone != null &&
-          local.phone !== String(newData.phone)) {
-        local.phone = String(newData.phone);
-        changed = true;
-      }
-
-      if (newData.address != null &&
-          local.address !== String(newData.address)) {
-        local.address = String(newData.address);
-        changed = true;
-      }
-
-      if (newData.room != null) {
-        const newRoom = String(newData.room).trim();
-
-        if (newRoom && String(room(local)).trim() !== newRoom) {
-          local.roomOverride = newRoom;
-          changed = true;
-        }
-      }
-    }
-   localStorage.setItem(
-  'appliedCorrectionIds',
-  JSON.stringify([...appliedCorrectionIds])
-);
+    changed = true;
+  }
+}
     // সার্ভারের নতুন ভাড়ার চার্জ যুক্ত
     for (const r of (pullData.charges || [])) {
       const local = portalSyncFindTenant(r.account_no);
