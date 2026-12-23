@@ -2414,7 +2414,7 @@ if (subNav && subNav.parentNode) {
     });
   }
 
-  function showDetail(id) {
+  async function showDetail(id) {
     const r = cachedRequests.find(x =>
       String(getId(x)) === String(id)
     );
@@ -2423,16 +2423,44 @@ if (subNav && subNav.parentNode) {
       alert("আবেদনের তথ্য পাওয়া যায়নি।");
       return;
     }
+if (isNew(r)) {
+      try {
+        const key = getAdminKey();
 
+        const response = await fetch(PORTAL + "/api/admin/processing", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            adminKey: key,
+            id: getId(r)
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || "আবেদনের অবস্থা পরিবর্তন করা যায়নি।");
+        }
+
+        r.status = "প্রক্রিয়াধীন";
+        renderRequests();
+      } catch (error) {
+        alert(error.message || "সার্ভারের সঙ্গে যোগাযোগ করা যায়নি।");
+        return;
+      }
+    }
     ensureModal();
 
-    const pending = isPending(r);
+    const pending = !isResolved(r);
     const reply = r.reply ?? "";
 
     const statusText =
-      r.status ||
-      (r.decision === "approved" ? "অনুমোদিত" :
-       r.decision === "rejected" ? "প্রত্যাখ্যাত" : "অপেক্ষমাণ");
+  r.status ||
+  (r.decision === "approved" ? "অনুমোদিত" :
+   r.decision === "rejected" ? "বাতিল" :
+   r.status === "প্রক্রিয়াধীন" ? "প্রক্রিয়াধীন" : "নতুন");
 
     const content = document.querySelector("#correctionDetailContent");
 
@@ -2447,6 +2475,13 @@ if (subNav && subNav.parentNode) {
         <div><b>তারিখ:</b> ${safe(formatDate(r.created_at ?? r.createdAt))}</div>
         <div><b>বিষয়:</b> তথ্য সংশোধন</div>
         <div><b>আবেদনের অবস্থা:</b> ${safe(statusText)}</div>
+        ${["approve", "approved"].includes(String(r.decision || "").toLowerCase()) ? `
+  <div><b>অনুমোদনের তারিখ:</b> ${safe(formatDate(r.decided_at))}</div>
+` : ""}
+
+${["reject", "rejected"].includes(String(r.decision || "").toLowerCase()) ? `
+  <div><b>বাতিলের তারিখ:</b> ${safe(formatDate(r.decided_at))}</div>
+` : ""}
       </div>
 
       <h4 style="font-size:14px;margin:12px 0 8px">সংশোধনের বিবরণ</h4>
@@ -2526,10 +2561,10 @@ if (subNav && subNav.parentNode) {
 
     if (pending) {
       document.querySelector("#approveCorrection").onclick = () =>
-        sendDecision(getId(r), "approved");
+        sendDecision(getId(r), "approve");
 
       document.querySelector("#rejectCorrection").onclick = () =>
-        sendDecision(getId(r), "rejected");
+        sendDecision(getId(r), "reject");
     }
   }
 
@@ -2787,7 +2822,7 @@ async function sendDecision(id, decision) {
         "আবেদন অনুমোদিত হয়েছে। ভাড়াটিয়ার তথ্য ও রেজিস্টার আপডেট হয়েছে।"
       );
     } else {
-      alert("আবেদন প্রত্যাখ্যান করা হয়েছে।");
+      alert("আবেদন বাতিল করা হয়েছে।");
     }
 
     const modal = document.querySelector(
