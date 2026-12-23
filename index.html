@@ -436,7 +436,11 @@
         aria-pressed="true">
         নতুন আবেদন
       </button>
-
+<button type="button"
+        data-correction-tab="processing"
+        aria-pressed="false">
+        প্রক্রিয়াধীন আবেদন
+      </button>
       <button type="button"
         data-correction-tab="resolved"
         aria-pressed="false">
@@ -453,7 +457,9 @@
         আবেদন দেখতে রিফ্রেশ করুন
       </div>
     </div>
-
+<div id="processingCorrectionRequests" hidden>
+      <div id="processingCorrectionList"></div>
+    </div>
     <div id="resolvedCorrectionRequests" hidden>
       <div id="resolvedCorrectionList"></div>
     </div>
@@ -518,6 +524,6 @@
   ভাড়াটিয়া পোর্টালে তথ্য পাঠান
 </button>
 
-<script src="./app.js?v=48"></script>
+<script src="./app.js?v=49"></script>
 </body>
 </html>
