@@ -2128,6 +2128,7 @@ if('serviceWorker'in navigator){
   if (!page) return;
 
   const newList = page.querySelector("#correctionRequestList");
+  const processingList = page.querySelector("#processingCorrectionList");
   const resolvedList = page.querySelector("#resolvedCorrectionList");
   const refreshButton = page.querySelector("#refreshCorrectionRequests");
   const tabButtons = [...page.querySelectorAll("[data-correction-tab]")];
@@ -2234,30 +2235,28 @@ if('serviceWorker'in navigator){
     return safe(value);
   }
 
-  function isPending(r) {
-  const decision = String(r.decision ?? "")
-    .trim()
-    .toLowerCase();
-
-  if (decision === "pending") return true;
-
-  if (
-    ["approve", "reject", "approved", "rejected"]
-      .includes(decision)
-  ) {
+ function isNew(r) {
+  const decision = String(r.decision ?? "").trim().toLowerCase();
+  if (["approve", "reject", "approved", "rejected"].includes(decision)) {
     return false;
   }
 
-  const status = String(r.status ?? "")
-    .trim()
-    .toLowerCase();
+  const status = String(r.status ?? "").trim();
+  return ["নতুন", "নতুন আবেদন", "অপেক্ষমাণ", "অপেক্ষমান", ""].includes(status);
+}
 
-  return [
-    "নতুন",
-    "নতুন আবেদন",
-    "অপেক্ষমাণ",
-    "অপেক্ষমান"
-  ].includes(status);
+function isProcessing(r) {
+  const decision = String(r.decision ?? "").trim().toLowerCase();
+  if (["approve", "reject", "approved", "rejected"].includes(decision)) {
+    return false;
+  }
+
+  return String(r.status ?? "").trim() === "প্রক্রিয়াধীন";
+}
+
+function isResolved(r) {
+  const decision = String(r.decision ?? "").trim().toLowerCase();
+  return ["approve", "reject", "approved", "rejected"].includes(decision);
 }
 
   const cellStyle = `
@@ -2536,8 +2535,7 @@ if (subNav && subNav.parentNode) {
 
   /* তালিকা তৈরি */
   function renderRequests() {
-    if (!newList || !resolvedList) return;
-
+   if (!newList || !processingList || !resolvedList) return;
     const filtered = cachedRequests.filter(r => {
       if (!searchText) return true;
 
@@ -2553,9 +2551,9 @@ if (subNav && subNav.parentNode) {
       );
     });
 
-    const pending = filtered.filter(isPending);
-    const resolved = filtered.filter(r => !isPending(r));
-
+   const newRequests = filtered.filter(isNew);
+const processingRequests = filtered.filter(isProcessing);
+const resolvedRequests = filtered.filter(isResolved);
     function makeRows(items) {
       if (!items.length) {
         return `
@@ -2611,8 +2609,9 @@ if (subNav && subNav.parentNode) {
       `;
     }
 
-    newList.innerHTML = makeTable(pending);
-    resolvedList.innerHTML = makeTable(resolved);
+   newList.innerHTML = makeTable(newRequests);
+processingList.innerHTML = makeTable(processingRequests);
+resolvedList.innerHTML = makeTable(resolvedRequests);
   }
 
   /* Worker থেকে আবেদন আনা */
@@ -2863,7 +2862,7 @@ function showCorrectionTab(tab, shouldScroll = false) {
   const newPanel = page.querySelector(
     "#newCorrectionRequests"
   );
-
+const processingPanel = page.querySelector("#processingCorrectionRequests");
   const resolvedPanel = page.querySelector(
     "#resolvedCorrectionRequests"
   );
@@ -2873,7 +2872,11 @@ function showCorrectionTab(tab, shouldScroll = false) {
     newPanel.hidden = !showNew;
     newPanel.classList.toggle("hidden", !showNew);
   }
-
+if (processingPanel) {
+  const showProcessing = tab === "processing";
+  processingPanel.hidden = !showProcessing;
+  processingPanel.classList.toggle("hidden", !showProcessing);
+}
   if (resolvedPanel) {
     const showResolved = tab === "resolved";
     resolvedPanel.hidden = !showResolved;
