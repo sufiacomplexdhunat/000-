@@ -341,11 +341,7 @@ th{
   header{
     padding:12px;
     align-items:flex-start;
-    .stat span{
-  white-space:nowrap;
-  font-size:11px;
-  letter-spacing:-0.4px;
-}
+   
   }
 
   h1{font-size:18px}
@@ -389,8 +385,12 @@ th{
 }
 
 .stat span{
-  font-size:13px;
-  line-height:1.5;
+  display:block;
+  white-space:nowrap;
+  font-size:11px;
+  line-height:1.4;
+  letter-spacing:-0.5px;
+  transform:scaleX(.85);
 }
   .actions button,.row button{
     max-width:100%;
