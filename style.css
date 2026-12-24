@@ -369,9 +369,11 @@ th{
   }
 
   .stats{
-    grid-template-columns:repeat(3,minmax(0,1fr));
-    gap:6px;
-  }
+  .stats{
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:3px;
+  width:100%;
+}
  .stat{
   padding:12px 5px;
   text-align:center;
