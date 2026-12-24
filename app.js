@@ -1792,13 +1792,19 @@ function portalSyncFindTenant(accountNo) {
 }
 
 function portalSyncAddUnique(list, item, isDuplicate) {
-  if (!list.some(old => isDuplicate(old, item))) {
-    list.push(item);
-    return true;
-  }
-  return false;
-}
+  const existing = list.find(old => isDuplicate(old, item));
 
+  if (existing) {
+    if (item.manual === true && existing.manual !== true) {
+      existing.manual = true;
+      return true;
+    }
+    return false;
+  }
+
+  list.push(item);
+  return true;
+}
 async function syncTenantPortal(options = {}) {
   const automatic = options.automatic === true;
  
