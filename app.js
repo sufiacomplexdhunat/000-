@@ -91,6 +91,22 @@ function waiversTotal(id){
  return db.waivers.filter(w=>w.tenant===id)
   .reduce((s,w)=>s+Number(w.amount||0),0);
 }
+/* মাসভিত্তিক বকেয়া হিসাব */
+function monthlyDue(id, month){
+ let charge=db.charges
+  .filter(x=>x.tenant===id&&x.month===month)
+  .reduce((s,x)=>s+Number(x.amount||0),0);
+
+ let waiver=db.waivers
+  .filter(x=>x.tenant===id&&x.month===month)
+  .reduce((s,x)=>s+Number(x.amount||0),0);
+
+ let paid=db.payments
+  .filter(x=>x.tenant===id&&x.month===month)
+  .reduce((s,x)=>s+Number(x.amount||0),0);
+
+ return Math.max(0,charge-waiver-paid);
+}
 
 /* প্রতি মাসের ভাড়া বিল তৈরি */
 function ensureBills(){
@@ -129,15 +145,34 @@ function render(){
  if($('#sTenants'))
   $('#sTenants').textContent=activeTenants().length.toLocaleString('bn-BD');
 
- if($('#sDue'))
-  $('#sDue').textContent=money(
-   activeTenants().reduce((a,t)=>a+Math.max(0,totals(t.id).due),0)
-  );
+ let now=new Date();
+ let currentMonth=
+  now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
 
- if($('#sPaid'))
-  $('#sPaid').textContent=money(
-   db.payments.reduce((a,p)=>a+Number(p.amount||0),0)
-  );
+ let prevDue=0;
+ let currentDue=0;
+
+ activeTenants().forEach(t=>{
+  const months=[...new Set(
+   db.charges
+    .filter(c=>c.tenant===t.id&&c.month)
+    .map(c=>c.month)
+  )];
+
+  months.forEach(m=>{
+   if(m<currentMonth){
+    prevDue+=monthlyDue(t.id,m);
+   }else if(m===currentMonth){
+    currentDue+=monthlyDue(t.id,m);
+   }
+  });
+ });
+
+ if($('#sPrevDue'))
+  $('#sPrevDue').textContent=money(prevDue);
+
+ if($('#sCurrentDue'))
+  $('#sCurrentDue').textContent=money(currentDue);
 
  renderTenants();
  renderRegisters();
