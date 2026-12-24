@@ -341,7 +341,14 @@ th{
   header{
     padding:12px;
     align-items:flex-start;
-   
+   .due-label{
+  white-space:nowrap !important;
+  font-size:10px !important;
+  letter-spacing:-1px !important;
+  display:block;
+  transform:scaleX(.78);
+  transform-origin:center;
+}
   }
 
   h1{font-size:18px}
