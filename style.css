@@ -345,12 +345,25 @@ th{
   }
 
   .stats{
-    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:6px;
+  }
+  .stat{
+    padding:9px 4px;
+    text-align:center;
+    min-width:0;
+    gap:5px;
   }
 
-  .stat{padding:13px}
-  .stat b{font-size:21px}
+  .stat b{
+    font-size:18px;
+    white-space:nowrap;
+  }
 
+  .stat span{
+    font-size:11px;
+    line-height:1.4;
+  }
   .actions button,.row button{
     max-width:100%;
   }
