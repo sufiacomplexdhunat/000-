@@ -1795,7 +1795,8 @@ if (portalSyncTimer) {
   clearInterval(portalSyncTimer);
   portalSyncTimer = null;
 }
-  sessionStorage.removeItem('correctionAdminKey');
+ sessionStorage.removeItem('correctionAdminKey');
+sessionStorage.removeItem('portalSyncAdminKey');
 sessionStorage.removeItem('rentLogged');
 location.reload();
 };
@@ -1954,9 +1955,14 @@ const pushResponse = await fetch(base + '/api/sync', {
 const pushData = await pushResponse.json();
 
 if (!pushResponse.ok || pushData.success !== true) {
+  if (pushResponse.status === 401) {
+    portalSyncAdminKey = '';
+    
+    sessionStorage.removeItem('portalSyncAdminKey');
+  }
+
   throw new Error(pushData.error || 'তথ্য পাঠানো যায়নি।');
 }
-
     // এরপর Worker থেকে সর্বশেষ তথ্য আনা
     const pullResponse = await fetch(base + '/api/admin/data', {
       method: 'POST',
@@ -1968,9 +1974,14 @@ if (!pushResponse.ok || pushData.success !== true) {
 
     const pullData = await pullResponse.json();
 
-    if (!pullResponse.ok || pullData.success !== true) {
-      throw new Error(pullData.error || 'সার্ভার থেকে তথ্য আনা যায়নি।');
-    }
+   if (!pullResponse.ok || pullData.success !== true) {
+  if (pullResponse.status === 401) {
+    portalSyncAdminKey = '';
+    sessionStorage.removeItem('portalSyncAdminKey');
+  }
+
+  throw new Error(pullData.error || 'সার্ভার থেকে তথ্য আনা যায়নি।');
+}
 
   let changed = false;
 
@@ -2141,6 +2152,22 @@ function start(){
  ensureBills();
  refreshMonths();
  render();
+
+ // লগইনের পর একবার ADMIN_KEY নেওয়া
+ if(!portalSyncAdminKey){
+  const key=prompt('ADMIN_KEY লিখুন:');
+
+  if(key && key.trim()){
+   portalSyncAdminKey=key.trim();
+   sessionStorage.setItem('portalSyncAdminKey',portalSyncAdminKey);
+  }
+ }
+
+ // ADMIN_KEY থাকলে সঙ্গে সঙ্গে সিঙ্ক
+ if(portalSyncAdminKey){
+  syncTenantPortal();
+ }
+
  startPortalAutoSync();
 }
 
@@ -2218,23 +2245,13 @@ if('serviceWorker'in navigator){
   }
 
 function getAdminKey() {
-    if (adminKey) return adminKey;
-
-    const savedKey = sessionStorage.getItem('correctionAdminKey');
-    if (savedKey) {
-      adminKey = savedKey;
+    if (portalSyncAdminKey) {
+      adminKey = portalSyncAdminKey;
       return adminKey;
     }
 
-    const key = prompt("অ্যাডমিন কী লিখুন:");
-    if (!key || !key.trim()) return "";
-
-    adminKey = key.trim();
-    sessionStorage.setItem('correctionAdminKey', adminKey);
-
-    return adminKey;
+    return "";
   }
-
   function parseData(value) {
     if (!value) return {};
     if (typeof value === "object") return value;
@@ -2721,9 +2738,10 @@ resolvedList.innerHTML = makeTable(resolvedRequests);
       const data = await response.json();
 
       if (!response.ok || data.error || data.success === false) {
-       if (response.status === 401) {
+      if (response.status === 401) {
   adminKey = "";
-  sessionStorage.removeItem('correctionAdminKey');
+  portalSyncAdminKey = "";
+  sessionStorage.removeItem('portalSyncAdminKey');
 }
         throw new Error(data.error || data.message || "আবেদন লোড করা যায়নি।");
       }
