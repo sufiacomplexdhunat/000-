@@ -1172,11 +1172,11 @@ function submitManualPayment(e){
   month,
   type:'ভাড়া',
   amount,
-  receiptNo:no
- };
+  receiptNo:no,
+  manual:true
+};
 
- ensureReceiptQrToken(payment);
- db.payments.push(payment);
+db.payments.push(payment);
 
  $('#manualPaymentForm').reset();
  $('#manualMonth').value=monthNow();
@@ -1185,7 +1185,7 @@ function submitManualPayment(e){
  save();
 
  alert('ম্যানুয়াল ভাড়া আদায় সংরক্ষণ হয়েছে।');
- printReceipt(payment.id);
+
 }
 
 function deleteReceipt(id){
@@ -1208,12 +1208,12 @@ function renderReceipts(){
   <div class="receipt">
    <div class="row">
     <div>
-     <b>রসিদ নং ${esc(p.receiptNo)}</b>
+    <b>রসিদ নং ${esc(p.receiptNo)}${p.manual ? ' (ম্যানুয়াল)' : ''}</b>
      <div>${esc(tname(p.tenant))} | ${esc(p.date)} | ${money(p.amount)}</div>
     </div>
     <div>
-     <button class="smallbtn" onclick="printReceipt('${p.id}')">পুনরায় প্রিন্ট</button>
-     <button class="smallbtn danger" onclick="deleteReceipt('${p.id}')">মুছুন</button>
+     ${p.manual ? '' : `<button class="smallbtn" onclick="printReceipt('${p.id}')">পুনরায় প্রিন্ট</button>`}
+   
     </div>
    </div>
   </div>
@@ -1325,7 +1325,7 @@ function receiptMarkup(p,copy){
 
 function printReceipt(id){
  let p=db.payments.find(x=>x.id===id);
- if(!p)return;
+ if(!p||p.manual)return;
 
  printHTML(
   receiptMarkup(p,'ভাড়াটিয়ার কপি')+
@@ -1996,10 +1996,11 @@ for (const remote of (pullData.tenants || [])) {
         date: String(r.date || ''),
         amount: Number(r.amount || 0),
         receiptNo: String(r.receipt_no || ''),
-       month: String(r.month || ''),
+month: String(r.month || ''),
 type: 'ভাড়া',
 paidAt: String(r.paid_at || ''),
-qrToken: String(r.qr_token || '')
+qrToken: String(r.qr_token || ''),
+manual: Number(r.manual) === 1 || r.manual === true
       };
 
       const added = portalSyncAddUnique(
