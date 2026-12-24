@@ -311,7 +311,26 @@ th{
     margin:3px 0;
   }
 }
+/* কম্পিউটারের ড্যাশবোর্ড কার্ড */
+@media(min-width:601px){
+  .stats{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:8px;
+  }
 
+  .stat{
+    padding:12px;
+    gap:4px;
+  }
+
+  .stat b{
+    font-size:21px;
+  }
+
+  .stat span{
+    font-size:13px;
+  }
+}
 /* মোবাইল */
 
 @media(max-width:600px){
