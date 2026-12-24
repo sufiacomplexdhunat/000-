@@ -1795,9 +1795,10 @@ if (portalSyncTimer) {
   clearInterval(portalSyncTimer);
   portalSyncTimer = null;
 }
-  sessionStorage.removeItem('rentLogged');
-  location.reload();
- };
+  sessionStorage.removeItem('correctionAdminKey');
+sessionStorage.removeItem('rentLogged');
+location.reload();
+};
 }
 
 /* =========================================
@@ -2216,13 +2217,21 @@ if('serviceWorker'in navigator){
     return r.id ?? r.request_id ?? "";
   }
 
-  function getAdminKey() {
+function getAdminKey() {
     if (adminKey) return adminKey;
+
+    const savedKey = sessionStorage.getItem('correctionAdminKey');
+    if (savedKey) {
+      adminKey = savedKey;
+      return adminKey;
+    }
 
     const key = prompt("অ্যাডমিন কী লিখুন:");
     if (!key || !key.trim()) return "";
 
     adminKey = key.trim();
+    sessionStorage.setItem('correctionAdminKey', adminKey);
+
     return adminKey;
   }
 
@@ -2712,7 +2721,10 @@ resolvedList.innerHTML = makeTable(resolvedRequests);
       const data = await response.json();
 
       if (!response.ok || data.error || data.success === false) {
-        if (response.status === 401) adminKey = "";
+       if (response.status === 401) {
+  adminKey = "";
+  sessionStorage.removeItem('correctionAdminKey');
+}
         throw new Error(data.error || data.message || "আবেদন লোড করা যায়নি।");
       }
 
