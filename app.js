@@ -1943,6 +1943,7 @@ portalSyncBusy = true;
     const base = 'https://sufia-tenant-portal.sufiacomplexdhunat.workers.dev';
 
     // অটো ও ম্যানুয়াল—দুই ক্ষেত্রেই ভাড়াটিয়ার তথ্য Worker-এ পাঠানো
+   console.log('SYNC REQUEST STARTED:', base + '/api/sync');
 const pushResponse = await fetch(base + '/api/sync', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
