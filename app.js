@@ -2349,12 +2349,16 @@ function printCorrectionDecision(r) {
   const oldData = parseData(r.old_data ?? r.oldData);
   const newData = parseData(r.new_data ?? r.newData);
 
-  const keys = [...new Set([
-    ...Object.keys(oldData),
-    ...Object.keys(newData)
-  ])].filter(key =>
-    JSON.stringify(oldData[key]) !== JSON.stringify(newData[key])
-  );
+  // শুধু প্রকৃত পরিবর্তিত এবং নতুন তথ্য আছে এমন ঘরগুলো নেওয়া হবে
+  const keys = Object.keys(newData).filter(key => {
+    const value = newData[key];
+
+    if (value === null || value === undefined || String(value).trim() === "") {
+      return false;
+    }
+
+    return JSON.stringify(oldData[key]) !== JSON.stringify(value);
+  });
 
   const rows = keys.map(key => `
     <tr>
@@ -2370,14 +2374,33 @@ function printCorrectionDecision(r) {
 
   const appNo = safe(applicationNo(r));
   const accNo = safe(accountNo(r));
-  const tenantName = safe(r.name || r.tenant_name || "—");
-  const applicationDate = safe(formatDate(r.created_at ?? r.createdAt));
-  const decisionDate = safe(formatDate(r.decided_at));
 
-  const heading = isApproved ? "অনুমোদনপত্র" : "বাতিলের সিদ্ধান্ত";
+  // ভাড়াটিয়ার নামের জন্য একাধিক সম্ভাব্য উৎস পরীক্ষা
+  const tenantNameValue =
+    r.name ||
+    r.tenant_name ||
+    oldData.name ||
+    oldData.tenantName ||
+    newData.name ||
+    newData.tenantName ||
+    "—";
+
+  const tenantName = safe(tenantNameValue);
+
+  const applicationDate = safe(
+    formatDate(r.created_at ?? r.createdAt)
+  );
+
+  const decisionDate = safe(
+    formatDate(r.decided_at ?? r.decidedAt)
+  );
+
+  const heading = isApproved
+    ? "অনুমোদনপত্র"
+    : "বাতিলের সিদ্ধান্ত";
 
   const paragraph = isApproved
-    ? `আবেদন নম্বর ${appNo}-এর সংশোধনের আবেদনটি যাচাই করে গ্রহণযোগ্য বিবেচিত হওয়ায় অনুমোদন করা হলো। আবেদনকারীর চাহিত ${changes || "সংশোধন"} প্রতিস্থাপন করা হলো। এছাড়া হিসাবের অন্যান্য সকল তথ্য অপরিবর্তিত থাকবে। । অনুমোদিত সংশোধন ডিজিটাল রেকর্ডে হালনাগাদ করা হয়েছে এবং মূল ম্যানুয়াল রেজিস্টারে সংশোধনের জন্য এই অনুমোদন কপিটি সংরক্ষণ করা হলো।`
+    ? `আবেদন নম্বর ${appNo}-এর সংশোধনের আবেদনটি যাচাই করে গ্রহণযোগ্য বিবেচিত হওয়ায় অনুমোদন করা হলো। আবেদনকারীর চাহিত ${changes || "সংশোধন"} প্রতিস্থাপন করা হলো। এছাড়া হিসাবের অন্যান্য সকল তথ্য অপরিবর্তিত থাকবে। অনুমোদিত সংশোধন ডিজিটাল রেকর্ডে হালনাগাদ করা হয়েছে এবং মূল ম্যানুয়াল রেজিস্টারে সংশোধনের জন্য এই অনুমোদন কপিটি সংরক্ষণ করা হলো।`
     : `আবেদন নম্বর ${appNo}-এর সংশোধনের আবেদনটি যাচাই করে গ্রহণযোগ্য বিবেচিত না হওয়ায় বাতিল করা হলো। আবেদনকারীর চাহিত সংশোধন অনুমোদন করা সম্ভব নয়। ফলে সংশ্লিষ্ট ভাড়াটিয়ার বিদ্যমান তথ্য ও হিসাবের রেকর্ড অপরিবর্তিত থাকবে।`;
 
   const printWindow = window.open("", "_blank");
@@ -2397,7 +2420,7 @@ function printCorrectionDecision(r) {
       <style>
         @page {
           size: A4;
-          margin: 18mm 18mm 17mm 18mm;
+          margin: 18mm;
         }
 
         * {
@@ -2425,15 +2448,15 @@ function printCorrectionDecision(r) {
           border-bottom: 2px solid #166534;
         }
 
-        .heading h2 {
+        .heading h1 {
           margin: 0;
-          font-size: 21px;
+          font-size: 23px;
           color: #14532d;
         }
 
-        .heading h3 {
-          margin: 3px 0 0;
-          font-size: 15px;
+        .heading h2 {
+          margin: 2px 0 0;
+          font-size: 16px;
           font-weight: normal;
         }
 
@@ -2446,7 +2469,7 @@ function printCorrectionDecision(r) {
           border-bottom: 1px dotted #cbd5e1;
         }
 
-        h4 {
+        h3 {
           font-size: 14px;
           margin: 12px 0 8px;
         }
@@ -2467,7 +2490,6 @@ function printCorrectionDecision(r) {
 
         th {
           background: #e8f3ec;
-          font-weight: bold;
         }
 
         .decision {
@@ -2481,6 +2503,7 @@ function printCorrectionDecision(r) {
           display: flex;
           justify-content: flex-end;
           padding-top: 35px;
+          page-break-inside: avoid;
         }
 
         .signature {
@@ -2489,16 +2512,21 @@ function printCorrectionDecision(r) {
           line-height: 1.6;
         }
 
+        .signature .role {
+          font-weight: bold;
+          margin-bottom: 3px;
+        }
+
         .signature img {
           width: 125px;
           height: 65px;
           object-fit: contain;
           display: block;
-          margin: 0 auto 3px;
+          margin: 0 auto;
         }
 
         .signature .date {
-          margin-top: 5px;
+          margin-bottom: 5px;
         }
 
         .footer {
@@ -2536,8 +2564,11 @@ function printCorrectionDecision(r) {
       <div class="sheet">
 
         <div class="heading">
+          <h1>সুফিয়া কমপ্লেক্স</h1>
+          <h2>ধুনট, বগুড়া।</h2>
+          <div style="border-top:1px solid #166534;margin:12px 0;"></div>
           <h2>ভাড়াটিয়ার তথ্য সংশোধন</h2>
-          <h3>${heading}</h3>
+          <h2>${heading}</h2>
         </div>
 
         <div class="info">
@@ -2547,7 +2578,7 @@ function printCorrectionDecision(r) {
           <div><b>ভাড়াটিয়ার নাম:</b> ${tenantName}</div>
         </div>
 
-        <h4>সংশোধনের বিবরণ</h4>
+        <h3>সংশোধনের বিবরণ</h3>
 
         <table>
           <thead>
@@ -2562,7 +2593,7 @@ function printCorrectionDecision(r) {
           </tbody>
         </table>
 
-        <h4>কর্তৃপক্ষের সিদ্ধান্ত</h4>
+        <h3>কর্তৃপক্ষের সিদ্ধান্ত</h3>
 
         <div class="decision">
           ${paragraph}
@@ -2570,18 +2601,30 @@ function printCorrectionDecision(r) {
 
         <div class="signature-area">
           <div class="signature">
+
+            <div class="role">
+              ${isApproved ? "অনুমোদনকারী" : "সিদ্ধান্ত প্রদানকারী"}
+            </div>
+
             <img
               src="https://github.com/sufiacomplexdhunat/000-/raw/refs/heads/main/signature.png"
               alt="স্বাক্ষর"
             >
+
+            <div class="date">${decisionDate}</div>
+
             <div><b>মোঃ অপূর্ব রহমান</b></div>
-            <div>${isApproved ? "অনুমোদনকারী" : "সিদ্ধান্ত প্রদানকারী"}</div>
             <div>স্বত্বাধিকারী</div>
             <div>সুফিয়া কমপ্লেক্স</div>
             <div>ধুনট, বগুড়া।</div>
-            <div class="date">${decisionDate}</div>
+
           </div>
         </div>
+
+        <div class="footer">
+          উপরে প্রদর্শিত তথ্যসমূহ সুফিয়া কমপ্লেক্সের অভ্যন্তরীণ রেকর্ড হতে তৈরি।
+        </div>
+
       </div>
 
       <script>
@@ -2594,7 +2637,7 @@ function printCorrectionDecision(r) {
             }, 500);
           }
 
-          if (img.complete) {
+          if (img.complete && img.naturalWidth > 0) {
             startPrint();
           } else {
             img.onload = startPrint;
@@ -2608,60 +2651,6 @@ function printCorrectionDecision(r) {
 
   printWindow.document.close();
 }
-  function correctionTable(r) {
-    const oldData = parseData(r.old_data ?? r.oldData);
-    const newData = parseData(r.new_data ?? r.newData);
-
-    const keys = [...new Set([
-      ...Object.keys(oldData),
-      ...Object.keys(newData)
-    ])].filter(key =>
-      JSON.stringify(oldData[key]) !== JSON.stringify(newData[key])
-    );
-
-    if (!keys.length) {
-      return `<p style="padding:10px;color:#64748b">সংশোধনের তথ্য পাওয়া যায়নি।</p>`;
-    }
-
-    return `
-      <div style="
-        width:100%;
-        max-width:100%;
-        overflow-x:auto;
-        overflow-y:hidden;
-        -webkit-overflow-scrolling:touch;
-        border:1px solid #cbd5e1;
-        border-radius:7px;
-        box-sizing:border-box;
-      ">
-        <table style="
-          border-collapse:collapse;
-          width:max-content;
-          min-width:100%;
-          font-size:12px;
-          white-space:nowrap;
-        ">
-          <thead>
-            <tr style="background:#e8f3ec">
-              <th style="${cellStyle}">বিবরণ</th>
-              <th style="${cellStyle}">বিদ্যমান তথ্য</th>
-              <th style="${cellStyle}">চাহিত সংশোধন</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${keys.map(key => `
-              <tr>
-                <td style="${cellStyle}">${safe(fieldLabel(key))}</td>
-                <td style="${cellStyle}">${displayValue(oldData[key])}</td>
-                <td style="${cellStyle}">${displayValue(newData[key])}</td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      </div>
-    `;
-  }
-
   /* সার্চ বার */
   let searchBox = page.querySelector("#correctionSearchInput");
 
