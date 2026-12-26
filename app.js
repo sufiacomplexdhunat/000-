@@ -1878,20 +1878,24 @@ portalSyncBusy = true;
     db.waivers ||= [];
 
     const tenants = db.tenants.map(t => ({
-      id: String(t.id || ''),
-     updatedAt: t.updatedAt || '',
-      accountNo: String(t.accountNo || ''),
-      name: String(t.name || ''),
-      phone: String(t.phone || ''),
-      address: String(t.address || ''),
-      room: String(
-        typeof room === 'function'
-          ? room(t)
-          : (t.roomOverride || t.unit || '')
-      ),
-      rent: Number(t.rent || 0),
-      active: t.active !== false && !t.archived
-    }));
+  id: String(t.id || ''),
+  updatedAt: t.updatedAt || '',
+  accountNo: String(t.accountNo || ''),
+  name: String(t.name || ''),
+  fatherName: String(t.fatherName || ''),
+  phone: String(t.phone || ''),
+  address: String(t.address || ''),
+  room: String(
+    typeof room === 'function'
+      ? room(t)
+      : (t.roomOverride || t.unit || '')
+  ),
+  meterNo: String(t.meterNo || ''),
+  rent: Number(t.rent || 0),
+  deposit: Number(t.deposit || 0),
+  term: String(t.term || ''),
+  active: t.active !== false && !t.archived
+}));
 
     const charges = db.charges.map(c => {
       const t = db.tenants.find(x => x.id === c.tenant);
@@ -1999,6 +2003,10 @@ for (const remote of (pullData.tenants || [])) {
     (!Number.isFinite(localTime) || serverTime > localTime)
   ) {
     local.name = String(remote.name || '');
+   local.fatherName = String(remote.father_name || '');
+local.meterNo = String(remote.meter_no || '');
+local.deposit = Number(remote.deposit || 0);
+local.term = String(remote.term || '');
     local.phone = String(remote.phone || '');
     local.address = String(remote.address || '');
     local.roomOverride = String(remote.room || remote.unit || '');
@@ -3122,7 +3130,7 @@ resolvedList.innerHTML = makeTable(resolvedRequests);
     }
 
     const changes = parseData(request.new_data ?? request.newData);
-    const allowed = ["name", "phone", "room", "address"];
+const allowed = ["name", "fatherName", "father_name", "phone", "room", "address"];
 
     const fields = allowed.filter(key =>
       Object.prototype.hasOwnProperty.call(changes, key) &&
@@ -3146,7 +3154,9 @@ function applyLocalCorrection(prepared) {
     if (key === "name") {
       tenant.name = value;
     }
-
+if (key === "fatherName" || key === "father_name") {
+  tenant.fatherName = value;
+}
     if (key === "phone") {
       tenant.phone = value;
     }
