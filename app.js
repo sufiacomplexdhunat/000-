@@ -2465,8 +2465,9 @@ function printCorrectionDecision(r) {
           line-height: 2.1;
         }
 
-        .info div {
-          border-bottom: 1px dotted #cbd5e1;
+       .info div {
+  border-bottom: none;
+}
         }
 
         h3 {
@@ -2497,14 +2498,13 @@ function printCorrectionDecision(r) {
           margin-top: 12px;
           line-height: 2;
         }
-
-        .signature-area {
-          margin-top: auto;
-          display: flex;
-          justify-content: flex-end;
-          padding-top: 35px;
-          page-break-inside: avoid;
-        }
+.signature-area {
+  margin-top: 35px;
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+  page-break-inside: avoid;
+}
 
         .signature {
           width: 190px;
@@ -2566,7 +2566,7 @@ function printCorrectionDecision(r) {
         <div class="heading">
           <h1>সুফিয়া কমপ্লেক্স</h1>
           <h2>ধুনট, বগুড়া।</h2>
-          <div style="border-top:1px solid #166534;margin:12px 0;"></div>
+        
           <h2>ভাড়াটিয়ার তথ্য সংশোধন</h2>
           <h2>${heading}</h2>
         </div>
