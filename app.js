@@ -2441,12 +2441,11 @@ function printCorrectionDecision(r) {
           flex-direction: column;
         }
 
-        .heading {
-          text-align: center;
-          margin-bottom: 25px;
-          padding-bottom: 12px;
-          border-bottom: 2px solid #166534;
-        }
+       .heading {
+  text-align: center;
+  margin-bottom: 25px;
+  padding-bottom: 12px;
+}
 
         .heading h1 {
           margin: 0;
@@ -2502,14 +2501,14 @@ function printCorrectionDecision(r) {
   margin-top: 35px;
   display: flex;
   justify-content: flex-end;
-  padding-top: 10px;
+  padding-top: 15px;
   page-break-inside: avoid;
 }
 
         .signature {
           width: 190px;
           text-align: center;
-          line-height: 1.6;
+          line-height: 1.2;
         }
 
         .signature .role {
@@ -2566,7 +2565,7 @@ function printCorrectionDecision(r) {
         <div class="heading">
           <h1>সুফিয়া কমপ্লেক্স</h1>
           <h2>ধুনট, বগুড়া।</h2>
-        
+        <div style="border-top:1px solid #166534;margin:12px 0;"></div>
           <h2>ভাড়াটিয়ার তথ্য সংশোধন</h2>
           <h2>${heading}</h2>
         </div>
