@@ -2334,7 +2334,280 @@ function isResolved(r) {
     white-space:nowrap;
     vertical-align:middle;
   `;
+/* অনুমোদনপত্র ও বাতিলের সিদ্ধান্ত প্রিন্ট */
+function printCorrectionDecision(r) {
+  const decision = String(r.decision || "").trim().toLowerCase();
 
+  const isApproved = ["approve", "approved"].includes(decision);
+  const isRejected = ["reject", "rejected"].includes(decision);
+
+  if (!isApproved && !isRejected) {
+    alert("আবেদনটির চূড়ান্ত সিদ্ধান্ত পাওয়া যায়নি।");
+    return;
+  }
+
+  const oldData = parseData(r.old_data ?? r.oldData);
+  const newData = parseData(r.new_data ?? r.newData);
+
+  const keys = [...new Set([
+    ...Object.keys(oldData),
+    ...Object.keys(newData)
+  ])].filter(key =>
+    JSON.stringify(oldData[key]) !== JSON.stringify(newData[key])
+  );
+
+  const rows = keys.map(key => `
+    <tr>
+      <td>${safe(fieldLabel(key))}</td>
+      <td>${displayValue(oldData[key])}</td>
+      <td>${displayValue(newData[key])}</td>
+    </tr>
+  `).join("");
+
+  const changes = keys.map(key =>
+    `${safe(fieldLabel(key))} ${displayValue(newData[key])}`
+  ).join(" এবং ");
+
+  const appNo = safe(applicationNo(r));
+  const accNo = safe(accountNo(r));
+  const tenantName = safe(r.name || r.tenant_name || "—");
+  const applicationDate = safe(formatDate(r.created_at ?? r.createdAt));
+  const decisionDate = safe(formatDate(r.decided_at));
+
+  const heading = isApproved ? "অনুমোদনপত্র" : "বাতিলের সিদ্ধান্ত";
+
+  const paragraph = isApproved
+    ? `আবেদন নম্বর ${appNo}-এর সংশোধনের আবেদনটি যাচাই করে গ্রহণযোগ্য বিবেচিত হওয়ায় অনুমোদন করা হলো। আবেদনকারীর চাহিত ${changes || "সংশোধন"} প্রতিস্থাপন করা হলো। এছাড়া হিসাবের অন্যান্য সকল তথ্য অপরিবর্তিত থাকবে। । অনুমোদিত সংশোধন ডিজিটাল রেকর্ডে হালনাগাদ করা হয়েছে এবং মূল ম্যানুয়াল রেজিস্টারে সংশোধনের জন্য এই অনুমোদন কপিটি সংরক্ষণ করা হলো।`
+    : `আবেদন নম্বর ${appNo}-এর সংশোধনের আবেদনটি যাচাই করে গ্রহণযোগ্য বিবেচিত না হওয়ায় বাতিল করা হলো। আবেদনকারীর চাহিত সংশোধন অনুমোদন করা সম্ভব নয়। ফলে সংশ্লিষ্ট ভাড়াটিয়ার বিদ্যমান তথ্য ও হিসাবের রেকর্ড অপরিবর্তিত থাকবে।`;
+
+  const printWindow = window.open("", "_blank");
+
+  if (!printWindow) {
+    alert("প্রিন্ট উইন্ডো খোলা যায়নি। ব্রাউজারের পপ-আপ অনুমতি দিন।");
+    return;
+  }
+
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html lang="bn">
+    <head>
+      <meta charset="UTF-8">
+      <title>${heading}</title>
+
+      <style>
+        @page {
+          size: A4;
+          margin: 18mm 18mm 17mm 18mm;
+        }
+
+        * {
+          box-sizing: border-box;
+        }
+
+        body {
+          font-family: "Noto Sans Bengali", "SolaimanLipi", sans-serif;
+          color: #17202a;
+          font-size: 13px;
+          line-height: 1.8;
+          margin: 0;
+        }
+
+        .sheet {
+          min-height: 260mm;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .heading {
+          text-align: center;
+          margin-bottom: 25px;
+          padding-bottom: 12px;
+          border-bottom: 2px solid #166534;
+        }
+
+        .heading h2 {
+          margin: 0;
+          font-size: 21px;
+          color: #14532d;
+        }
+
+        .heading h3 {
+          margin: 3px 0 0;
+          font-size: 15px;
+          font-weight: normal;
+        }
+
+        .info {
+          margin-bottom: 22px;
+          line-height: 2.1;
+        }
+
+        .info div {
+          border-bottom: 1px dotted #cbd5e1;
+        }
+
+        h4 {
+          font-size: 14px;
+          margin: 12px 0 8px;
+        }
+
+        table {
+          width: 100%;
+          border-collapse: collapse;
+          margin-bottom: 20px;
+          font-size: 12px;
+        }
+
+        th, td {
+          border: 1px solid #94a3b8;
+          padding: 8px;
+          text-align: left;
+          vertical-align: middle;
+        }
+
+        th {
+          background: #e8f3ec;
+          font-weight: bold;
+        }
+
+        .decision {
+          text-align: justify;
+          margin-top: 12px;
+          line-height: 2;
+        }
+
+        .signature-area {
+          margin-top: auto;
+          display: flex;
+          justify-content: flex-end;
+          padding-top: 35px;
+        }
+
+        .signature {
+          width: 190px;
+          text-align: center;
+          line-height: 1.6;
+        }
+
+        .signature img {
+          width: 125px;
+          height: 65px;
+          object-fit: contain;
+          display: block;
+          margin: 0 auto 3px;
+        }
+
+        .signature .date {
+          margin-top: 5px;
+        }
+
+        .footer {
+          border-top: 1px solid #cbd5e1;
+          text-align: center;
+          font-size: 10px;
+          color: #475569;
+          margin-top: 25px;
+          padding-top: 8px;
+        }
+
+        @media screen {
+          body {
+            padding: 20px;
+            background: #e5e7eb;
+          }
+
+          .sheet {
+            background: white;
+            max-width: 210mm;
+            margin: auto;
+            padding: 18mm;
+          }
+        }
+
+        @media print {
+          .sheet {
+            min-height: 260mm;
+          }
+        }
+      </style>
+    </head>
+
+    <body>
+      <div class="sheet">
+
+        <div class="heading">
+          <h2>ভাড়াটিয়ার তথ্য সংশোধন</h2>
+          <h3>${heading}</h3>
+        </div>
+
+        <div class="info">
+          <div><b>আবেদন নম্বর:</b> ${appNo}</div>
+          <div><b>আবেদনের তারিখ:</b> ${applicationDate}</div>
+          <div><b>হিসাব নম্বর:</b> ${accNo}</div>
+          <div><b>ভাড়াটিয়ার নাম:</b> ${tenantName}</div>
+        </div>
+
+        <h4>সংশোধনের বিবরণ</h4>
+
+        <table>
+          <thead>
+            <tr>
+              <th>বিবরণ</th>
+              <th>বিদ্যমান তথ্য</th>
+              <th>চাহিত সংশোধন</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows || `<tr><td colspan="3">সংশোধনের তথ্য পাওয়া যায়নি।</td></tr>`}
+          </tbody>
+        </table>
+
+        <h4>কর্তৃপক্ষের সিদ্ধান্ত</h4>
+
+        <div class="decision">
+          ${paragraph}
+        </div>
+
+        <div class="signature-area">
+          <div class="signature">
+            <img
+              src="https://github.com/sufiacomplexdhunat/000-/raw/refs/heads/main/signature.png"
+              alt="স্বাক্ষর"
+            >
+            <div><b>মোঃ অপূর্ব রহমান</b></div>
+            <div>${isApproved ? "অনুমোদনকারী" : "সিদ্ধান্ত প্রদানকারী"}</div>
+            <div>স্বত্বাধিকারী</div>
+            <div>সুফিয়া কমপ্লেক্স</div>
+            <div>ধুনট, বগুড়া।</div>
+            <div class="date">${decisionDate}</div>
+          </div>
+        </div>
+      </div>
+
+      <script>
+        window.onload = function() {
+          const img = document.querySelector(".signature img");
+
+          function startPrint() {
+            setTimeout(function() {
+              window.print();
+            }, 500);
+          }
+
+          if (img.complete) {
+            startPrint();
+          } else {
+            img.onload = startPrint;
+            img.onerror = startPrint;
+          }
+        };
+      <\/script>
+    </body>
+    </html>
+  `);
+
+  printWindow.document.close();
+}
   function correctionTable(r) {
     const oldData = parseData(r.old_data ?? r.oldData);
     const newData = parseData(r.new_data ?? r.newData);
@@ -2532,6 +2805,10 @@ if (isNew(r)) {
 
     const content = document.querySelector("#correctionDetailContent");
 
+   const decision = String(r.decision || "").toLowerCase();
+    const isApproved = ["approve", "approved"].includes(decision);
+    const isRejected = ["reject", "rejected"].includes(decision);
+
     content.innerHTML = `
       <div style="
         font-size:13px;
@@ -2543,64 +2820,63 @@ if (isNew(r)) {
         <div><b>তারিখ:</b> ${safe(formatDate(r.created_at ?? r.createdAt))}</div>
         <div><b>বিষয়:</b> তথ্য সংশোধন</div>
         <div><b>আবেদনের অবস্থা:</b> ${safe(statusText)}</div>
-        ${["approve", "approved"].includes(String(r.decision || "").toLowerCase()) ? `
-  <div><b>অনুমোদনের তারিখ:</b> ${safe(formatDate(r.decided_at))}</div>
-` : ""}
-
-${["reject", "rejected"].includes(String(r.decision || "").toLowerCase()) ? `
-  <div><b>বাতিলের তারিখ:</b> ${safe(formatDate(r.decided_at))}</div>
-` : ""}
+        ${isApproved ? `
+          <div><b>অনুমোদনের তারিখ:</b> ${safe(formatDate(r.decided_at))}</div>
+        ` : ""}
+        ${isRejected ? `
+          <div><b>বাতিলের তারিখ:</b> ${safe(formatDate(r.decided_at))}</div>
+        ` : ""}
       </div>
 
       <h4 style="font-size:14px;margin:12px 0 8px">সংশোধনের বিবরণ</h4>
 
       ${correctionTable(r)}
 
-      <section style="
-        margin-top:15px;
-        padding:11px;
-        border:1px solid #cbd5e1;
-        border-radius:8px;
-      ">
-        <h4 style="margin:0 0 8px;font-size:14px">মন্তব্য</h4>
-
-        <div style="
-          font-size:13px;
-          line-height:1.6;
-          white-space:pre-wrap;
-          margin-bottom:10px;
-        ">${reply ? safe(reply) : "এখনো কোনো মন্তব্য দেওয়া হয়নি।"}</div>
-
-        <label for="correctionCommentInput"
-          style="display:block;font-size:13px;margin-bottom:5px">
-          মন্তব্য লিখুন
-        </label>
-
-        <textarea id="correctionCommentInput" rows="3"
-          placeholder="মন্তব্য লিখুন..."
-          style="
-            width:100%;
-            box-sizing:border-box;
-            padding:9px;
-            border:1px solid #cbd5e1;
-            border-radius:6px;
-            font:inherit;
-            font-size:13px;
-          "></textarea>
-
-        <button type="button" id="sendCorrectionComment"
-          style="
-            margin-top:8px;
-            background:#166534;
-            color:white;
-            border:0;
-            border-radius:6px;
-            padding:9px 14px;
-            font-size:13px;
-          ">মন্তব্য পাঠান</button>
-      </section>
-
       ${pending ? `
+        <section style="
+          margin-top:15px;
+          padding:11px;
+          border:1px solid #cbd5e1;
+          border-radius:8px;
+        ">
+          <h4 style="margin:0 0 8px;font-size:14px">মন্তব্য</h4>
+
+          <div style="
+            font-size:13px;
+            line-height:1.6;
+            white-space:pre-wrap;
+            margin-bottom:10px;
+          ">${reply ? safe(reply) : "এখনো কোনো মন্তব্য দেওয়া হয়নি।"}</div>
+
+          <label for="correctionCommentInput"
+            style="display:block;font-size:13px;margin-bottom:5px">
+            মন্তব্য লিখুন
+          </label>
+
+          <textarea id="correctionCommentInput" rows="3"
+            placeholder="মন্তব্য লিখুন..."
+            style="
+              width:100%;
+              box-sizing:border-box;
+              padding:9px;
+              border:1px solid #cbd5e1;
+              border-radius:6px;
+              font:inherit;
+              font-size:13px;
+            "></textarea>
+
+          <button type="button" id="sendCorrectionComment"
+            style="
+              margin-top:8px;
+              background:#166534;
+              color:white;
+              border:0;
+              border-radius:6px;
+              padding:9px 14px;
+              font-size:13px;
+            ">মন্তব্য পাঠান</button>
+        </section>
+
         <div style="display:flex;gap:8px;margin-top:14px">
           <button type="button" id="approveCorrection"
             style="flex:1;background:#15803d;color:white;border:0;border-radius:6px;padding:10px">
@@ -2611,28 +2887,47 @@ ${["reject", "rejected"].includes(String(r.decision || "").toLowerCase()) ? `
             প্রত্যাখ্যান
           </button>
         </div>
-      ` : ""}
+      ` : `
+        <button type="button" id="printCorrectionDecision"
+          style="
+            width:100%;
+            margin-top:15px;
+            background:#166534;
+            color:white;
+            border:0;
+            border-radius:7px;
+            padding:11px;
+            font-size:14px;
+            font-weight:bold;
+          ">
+          ${isApproved ? "অনুমোদন কপি প্রিন্ট" : "বাতিলপত্র প্রিন্ট"}
+        </button>
+      `}
     `;
 
     document.querySelector("#correctionDetailModal").style.display = "block";
 
-    document.querySelector("#sendCorrectionComment").onclick = () => {
-      const comment = document.querySelector("#correctionCommentInput").value.trim();
-
-      if (!comment) {
-        alert("মন্তব্য লিখুন।");
-        return;
-      }
-
-      sendReply(getId(r), comment);
-    };
-
     if (pending) {
+      document.querySelector("#sendCorrectionComment").onclick = () => {
+        const comment = document.querySelector("#correctionCommentInput").value.trim();
+
+        if (!comment) {
+          alert("মন্তব্য লিখুন।");
+          return;
+        }
+
+        sendReply(getId(r), comment);
+      };
+
       document.querySelector("#approveCorrection").onclick = () =>
         sendDecision(getId(r), "approve");
 
       document.querySelector("#rejectCorrection").onclick = () =>
         sendDecision(getId(r), "reject");
+
+    } else {
+      document.querySelector("#printCorrectionDecision").onclick = () =>
+        printCorrectionDecision(r);
     }
   }
 
