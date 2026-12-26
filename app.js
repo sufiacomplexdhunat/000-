@@ -2508,12 +2508,12 @@ function printCorrectionDecision(r) {
         .signature {
           width: 190px;
           text-align: center;
-          line-height: 1.2;
+          line-height: 1.5;
         }
 
         .signature .role {
           font-weight: bold;
-          margin-bottom: 3px;
+          margin-bottom: 0px;
         }
 
         .signature img {
@@ -2521,10 +2521,11 @@ function printCorrectionDecision(r) {
           height: 65px;
           object-fit: contain;
           display: block;
-          margin: 0 auto;
+          margin: 0 auto -4px;
         }
 
         .signature .date {
+          margin-top: 0;
           margin-bottom: 5px;
         }
 
