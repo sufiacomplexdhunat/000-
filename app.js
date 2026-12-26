@@ -2610,20 +2610,14 @@ function printCorrectionDecision(r) {
               src="https://github.com/sufiacomplexdhunat/000-/raw/refs/heads/main/signature.png"
               alt="স্বাক্ষর"
             >
-
-            <div class="date">${decisionDate}</div>
+                     <div class="date">${decisionDate}</div>
 
             <div><b>মোঃ অপূর্ব রহমান</b></div>
             <div>স্বত্বাধিকারী</div>
             <div>সুফিয়া কমপ্লেক্স</div>
-            <div>ধুনট, বগুড়া।</div>
-
           </div>
         </div>
 
-        <div class="footer">
-          উপরে প্রদর্শিত তথ্যসমূহ সুফিয়া কমপ্লেক্সের অভ্যন্তরীণ রেকর্ড হতে তৈরি।
-        </div>
 
       </div>
 
