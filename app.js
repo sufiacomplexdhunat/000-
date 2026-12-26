@@ -2508,7 +2508,7 @@ function printCorrectionDecision(r) {
         .signature {
           width: 190px;
           text-align: center;
-          line-height: 1.5;
+          line-height: 1.6;
         }
 
         .signature .role {
