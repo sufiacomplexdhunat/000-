@@ -2651,6 +2651,59 @@ function printCorrectionDecision(r) {
 
   printWindow.document.close();
 }
+ function correctionTable(r) {
+  const oldData = parseData(r.old_data ?? r.oldData);
+  const newData = parseData(r.new_data ?? r.newData);
+
+  const keys = [...new Set([
+    ...Object.keys(oldData),
+    ...Object.keys(newData)
+  ])].filter(key =>
+    JSON.stringify(oldData[key]) !== JSON.stringify(newData[key])
+  );
+
+  if (!keys.length) {
+    return `<p style="padding:10px;color:#64748b">সংশোধনের তথ্য পাওয়া যায়নি।</p>`;
+  }
+
+  return `
+    <div style="
+      width:100%;
+      max-width:100%;
+      overflow-x:auto;
+      overflow-y:hidden;
+      -webkit-overflow-scrolling:touch;
+      border:1px solid #cbd5e1;
+      border-radius:7px;
+      box-sizing:border-box;
+    ">
+      <table style="
+        border-collapse:collapse;
+        width:max-content;
+        min-width:100%;
+        font-size:12px;
+        white-space:nowrap;
+      ">
+        <thead>
+          <tr style="background:#e8f3ec">
+            <th style="${cellStyle}">বিবরণ</th>
+            <th style="${cellStyle}">বিদ্যমান তথ্য</th>
+            <th style="${cellStyle}">চাহিত সংশোধন</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${keys.map(key => `
+            <tr>
+              <td style="${cellStyle}">${safe(fieldLabel(key))}</td>
+              <td style="${cellStyle}">${displayValue(oldData[key])}</td>
+              <td style="${cellStyle}">${displayValue(newData[key])}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
   /* সার্চ বার */
   let searchBox = page.querySelector("#correctionSearchInput");
 
