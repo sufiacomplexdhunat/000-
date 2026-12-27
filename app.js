@@ -438,13 +438,20 @@ function setTenantActive(id,active){
 
  t.active=active;
 
+ if(active){
+  t.closedAt='';
+ }else{
+  t.closedAt=new Date().toISOString();
+ }
+
+ t.updatedAt=new Date().toISOString();
+
  save();
 
  if($('#modal')&&!$('#modal').hidden){
   profile(id);
  }
 }
-
 /* ভাড়াটিয়া আড়াল করা */
 function deleteTenant(id){
  let t=findTenant(id);
@@ -533,6 +540,25 @@ if($('#tenantForm')){
     db.tenants[i]=t;
    }
   }else{
+   // একই রুম/বাসার আগের বন্ধ হিসাব খোঁজা
+   const previous = db.tenants
+    .filter(x =>
+     x.id !== t.id &&
+     x.active === false &&
+     !x.archived &&
+     String(room(x)).trim() === String(room(t)).trim() &&
+     !x.nextAccountNo
+    )
+    .sort((a,b) =>
+     String(b.closedAt||'').localeCompare(String(a.closedAt||''))
+    );
+
+   if(previous.length === 1){
+    previous[0].nextAccountNo = String(t.accountNo);
+    t.previousAccountNo = String(previous[0].accountNo);
+    previous[0].updatedAt = new Date().toISOString();
+   }
+
    db.tenants.push(t);
 
    if(t.rent&&t.active!==false){
@@ -758,7 +784,20 @@ function profile(id,source='register'){
   <hr>
 
   <h3>ভাড়াটিয়ার তথ্য</h3>
-  <p>হিসাব নম্বর: ${esc(t.accountNo||'—')}</p>
+
+${source==='register' && t.nextAccountNo?`
+ <p style="text-align:center;color:#1E40AF;font-weight:bold;font-size:17px">
+  পরবর্তী হিসাব নম্বর: ${esc(t.nextAccountNo)}
+ </p>
+`:''}
+
+${source==='register' && t.previousAccountNo?`
+ <p style="text-align:center;color:#15803D;font-weight:bold;font-size:17px">
+  আগত হিসাব নম্বর: ${esc(t.previousAccountNo)}
+ </p>
+`:''}
+
+<p>হিসাব নম্বর: ${esc(t.accountNo||'—')}</p>
   <p>নাম: ${esc(t.name||'—')}</p>
   <p>মিটার নম্বর: ${esc(t.meterNo||'—')}</p>
   <p>${type==='shop'?'রুম':'বাসা'} নম্বর: ${esc(room(t))}</p>
@@ -1894,7 +1933,10 @@ portalSyncBusy = true;
   rent: Number(t.rent || 0),
   deposit: Number(t.deposit || 0),
   term: String(t.term || ''),
-  active: t.active !== false && !t.archived
+ active: t.active !== false && !t.archived,
+  closedAt: String(t.closedAt || ''),
+  nextAccountNo: String(t.nextAccountNo || ''),
+  previousAccountNo: String(t.previousAccountNo || '')
 }));
 
     const charges = db.charges.map(c => {
@@ -2014,6 +2056,9 @@ local.term = String(remote.term || '');
     local.unit = String(remote.unit || remote.room || '');
     local.rent = Number(remote.rent || 0);
     local.active = remote.active !== false && remote.active !== 0;
+    local.closedAt = String(remote.closed_at || '');
+    local.nextAccountNo = String(remote.next_account_no || '');
+    local.previousAccountNo = String(remote.previous_account_no || '');
     local.updatedAt = remote.updated_at;
 
     changed = true;
